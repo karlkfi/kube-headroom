@@ -25,6 +25,8 @@ jobs:
     permissions:
       contents: read
     runs-on: ubuntu-latest
+    outputs:
+      prerelease: ${{ steps.candidate.outputs.prerelease }}
     steps:
       - name: Clone the code with tags
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -33,6 +35,7 @@ jobs:
           fetch-depth: 0
 
       - name: Refuse code no candidate ran
+        id: candidate
         run: scripts/check-release-candidate.sh "$GITHUB_REF_NAME"
 
   push-image:
@@ -48,19 +51,22 @@ jobs:
         with:
           persist-credentials: false
 
-      # A pre-release tag (vX.Y.Z-rc.N, anything with a `-`) gets only its own
-      # version tag: `latest` moves on a final release alone.
+      # A pre-release gets only its own version tag: `latest` moves on a final
+      # release alone.
       - name: Derive image tags from tag
         id: version
+        env:
+          PRERELEASE: ${{ needs.verify-candidate.outputs.prerelease }}
         run: |
           version="${GITHUB_REF_NAME#v}"
           image=ghcr.io/karlkfi/kube-headroom
           {
             echo "tags<<EOF"
             echo "${image}:${version}"
-            case "$version" in
-              *-*) ;;
-              *) echo "${image}:latest" ;;
+            case "$PRERELEASE" in
+              true) ;;
+              false) echo "${image}:latest" ;;
+              *) echo "unexpected prerelease output: '$PRERELEASE'" >&2; exit 1 ;;
             esac
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
@@ -124,7 +130,7 @@ jobs:
 
   github-release:
     name: Create GitHub Release
-    needs: [push-image, push-charts]
+    needs: [verify-candidate, push-image, push-charts]
     permissions:
       contents: write
     runs-on: ubuntu-latest
@@ -138,6 +144,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.verify-candidate.outputs.prerelease }}
         run: |
           VERSION="${TAG#v}"
           cat > notes.md <<EOF
@@ -158,9 +165,10 @@ jobs:
           for preflight and rollout.
           EOF
           # A pre-release must not become the repository's Latest release.
-          prerelease=()
-          case "$VERSION" in
-            *-*) prerelease=(--prerelease) ;;
+          case "$PRERELEASE" in
+            true) prerelease=(--prerelease) ;;
+            false) prerelease=() ;;
+            *) echo "unexpected prerelease output: '$PRERELEASE'" >&2; exit 1 ;;
           esac
           gh release create "$TAG" --verify-tag --title "$TAG" \
             "${prerelease[@]}" --generate-notes --notes-file notes.md

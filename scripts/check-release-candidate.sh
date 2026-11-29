@@ -9,12 +9,21 @@
 # website/, or a Markdown file at the repo root.
 #
 # Needs the candidate tags locally (actions/checkout with fetch-depth: 0).
+#
+# When GITHUB_OUTPUT is set, a passing run writes prerelease=true or
+# prerelease=false to it, which release.yml uses to decide whether to move
+# `latest` and mark the GitHub Release as a pre-release.
 set -euo pipefail
 
 tag=${1:?usage: check-release-candidate.sh <tag>}
 
+output() {
+  if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "$1" >>"$GITHUB_OUTPUT"; fi
+}
+
 if [[ $tag == *-* ]]; then
   echo "check-release-candidate: $tag is a pre-release; nothing to check."
+  output prerelease=true
   exit 0
 fi
 
@@ -43,3 +52,4 @@ if [[ -n $code_paths ]]; then
 fi
 
 echo "check-release-candidate: $tag matches $newest_rc apart from docs-only paths."
+output prerelease=false

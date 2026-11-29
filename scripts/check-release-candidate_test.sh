@@ -75,6 +75,23 @@ git tag v1.8.0
 git tag v1.8.0-rc.1 "$(git hash-object -w --stdin <<<'not a commit')"
 expect fail v1.8.0 "a candidate that names no commit fails rather than passing"
 
+expect_output() { # expect_output <tag> <want GITHUB_OUTPUT contents> <description>
+  local out="$repo/.gh-output" got
+  : >"$out"
+  GITHUB_OUTPUT=$out "$check" "$1" >/dev/null 2>&1 || true
+  got=$(cat "$out")
+  if [[ $got == "$2" ]]; then
+    echo "ok   $3"
+  else
+    echo "FAIL $3: $1 wrote '$got', want '$2'"
+    failures=$((failures + 1))
+  fi
+}
+
+expect_output v1.1.0-rc.1 prerelease=true "a pre-release tag writes prerelease=true"
+expect_output v1.1.0 prerelease=false "a passing final tag writes prerelease=false"
+expect_output v1.2.0 "" "a refused final tag writes nothing"
+
 if ((failures)); then
   echo "check-release-candidate_test: $failures failure(s)"
   exit 1
