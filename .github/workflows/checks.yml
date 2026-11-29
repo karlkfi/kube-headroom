@@ -145,6 +145,8 @@ jobs:
           persist-credentials: false
       - name: shellcheck
         run: make shellcheck
+      - name: Test the release candidate check
+        run: make release-check-test
 
   workflow-hygiene:
     name: Workflow hygiene

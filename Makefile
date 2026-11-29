@@ -77,7 +77,7 @@ test: manifests generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
 .PHONY: check
-check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template backlog-lint shellcheck doc-links workflow-hygiene test ## Run all fast pre-review checks (mirrors CI). Green here == green in CI.
+check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template backlog-lint shellcheck release-check-test doc-links workflow-hygiene test ## Run all fast pre-review checks (mirrors CI). Green here == green in CI.
 
 .PHONY: vendor
 vendor: ## Refresh go.mod/go.sum and the checked-in vendor/ tree.
@@ -115,6 +115,10 @@ govulncheck: govulncheck-tool ## Report known vulnerabilities in dependencies.
 shellcheck: ## Lint shell scripts and git hooks (skips locally if shellcheck is absent; CI runs it strictly).
 	@command -v shellcheck >/dev/null 2>&1 || { echo "shellcheck not installed; skipping (CI enforces it)."; exit 0; }
 	shellcheck --severity=warning scripts/*.sh .githooks/*
+
+.PHONY: release-check-test
+release-check-test: ## Test the release workflow's candidate check against a throwaway repo.
+	bash scripts/check-release-candidate_test.sh
 
 .PHONY: doc-links
 doc-links: ## Check Markdown for broken relative links/anchors (offline, no external deps).

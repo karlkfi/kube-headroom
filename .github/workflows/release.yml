@@ -1,9 +1,10 @@
 name: Release
 
-# On a version tag: build and push the multi-arch manager image, publish both
-# Helm charts to ghcr as OCI artifacts, and create the GitHub Release. Jobs are
-# ordered image -> charts -> release so a chart is never published pointing at
-# an image that failed to build.
+# On a version tag: check a final tag against its release candidate, build and
+# push the multi-arch manager image, publish both Helm charts to ghcr as OCI
+# artifacts, and create the GitHub Release. Jobs are ordered candidate check ->
+# image -> charts -> release so a chart is never published pointing at an image
+# that failed to build.
 #
 # INVARIANT: the image is tagged with the bare version (v1.2.3 -> 1.2.3) —
 # exactly what `helm package --app-version` stamps into the operator chart,
@@ -18,8 +19,25 @@ on:
 permissions: {}
 
 jobs:
+  # A tag push can't be undone, so this runs before anything publishes.
+  verify-candidate:
+    name: Final tag matches a release candidate
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone the code with tags
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Refuse code no candidate ran
+        run: scripts/check-release-candidate.sh "$GITHUB_REF_NAME"
+
   push-image:
     name: Build and push multi-arch image
+    needs: verify-candidate
     permissions:
       contents: read
       packages: write

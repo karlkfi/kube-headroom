@@ -2,8 +2,8 @@
 
 How to cut a release. The pipeline is
 [`.github/workflows/release.yml`](../../.github/workflows/release.yml) — a
-`v*` tag runs three ordered jobs: multi-arch image → Helm charts → GitHub
-Release. Nothing else publishes artifacts.
+`v*` tag runs four ordered jobs: candidate check → multi-arch image → Helm
+charts → GitHub Release. Nothing else publishes artifacts.
 
 ## The one invariant
 
@@ -57,15 +57,24 @@ workflow preserves this; don't "fix" it.
            | [.name, (.metadata.container.tags | join(","))] | @tsv'
    ```
 
-3. **Tag the release** once a candidate passes, on the same commit unless the
-   validation produced fixes:
+3. **Tag the release** once a candidate passes. The commit can differ from the
+   newest candidate's only in docs-only paths: anything under `docs/` or
+   `website/`, or a Markdown file at the repo root such as `README.md`.
+   Anything else is code the candidate never ran, so cut another candidate.
 
    ```sh
    git tag -a vX.Y.Z -m "kube-headroom vX.Y.Z" <commit>
+   scripts/check-release-candidate.sh vX.Y.Z
    git push origin vX.Y.Z
    ```
 
-4. **Watch the Release workflow** (image → charts → release, in that order —
+   The workflow's first job runs the same script and fails before anything
+   publishes, on a final tag that breaks the rule or has no `vX.Y.Z-rc.N` tag
+   at all. A refused tag stays pushed, so delete it
+   (`git push origin :refs/tags/vX.Y.Z`) before re-tagging.
+
+4. **Watch the Release workflow** (candidate check → image → charts → release,
+   in that order —
    charts are gated on the image so a failed build can't publish a chart
    pointing at a missing image).
 
