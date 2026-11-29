@@ -185,12 +185,12 @@ func quietNodeSpecs() {
 // startScraper runs the pod quiet specs read /metrics through. Its namespace and
 // service account are the ones the metrics NetworkPolicy and RBAC admit.
 func startScraper() {
-	_, err := kubectl("run", scraperPod, "--restart=Never", "--namespace", namespace, "--image=curlimages/curl:latest",
+	_, err := kubectl("run", scraperPod, "--restart=Never", "--namespace", namespace, "--image="+curlImage,
 		"--overrides", fmt.Sprintf(`{"spec":{"serviceAccountName":%q,"terminationGracePeriodSeconds":1,"containers":[{
-			"name":"curl","image":"curlimages/curl:latest","command":["sleep","3600"],
+			"name":"curl","image":%q,"command":["sleep","3600"],
 			"securityContext":{"readOnlyRootFilesystem":true,"allowPrivilegeEscalation":false,
 				"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":1000,
-				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`, serviceAccountName))
+				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`, serviceAccountName, curlImage))
 	Expect(err).NotTo(HaveOccurred())
 	Eventually(func(g Gomega) {
 		g.Expect(podPhase(g, namespace, scraperPod)).To(Equal("Running"))

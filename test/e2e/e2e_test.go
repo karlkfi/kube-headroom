@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -89,18 +90,56 @@ var _ = Describe("Manager", Ordered, func() {
 		_, _ = utils.Run(cmd)
 	})
 
+	// No pod may pull the test images the suite preloads, whichever spec first
+	// ran one: a pull means a registry blip can fail a spec. It runs before the
+	// dump below so a pull here still gets the dump, and before each context's
+	// AfterAll deletes its namespace and the events with it.
+	AfterEach(func() {
+		pulled, err := kubectl("get", "events", "-A", "--field-selector", "reason=Pulled",
+			"-o", `jsonpath={range .items[*]}{.message}{"\n"}{end}`)
+		Expect(err).NotTo(HaveOccurred())
+		cached := 0
+		for line := range strings.Lines(pulled) {
+			for _, image := range []string{curlImage, pauseImage} {
+				if !strings.Contains(line, image) {
+					continue
+				}
+				Expect(line).NotTo(ContainSubstring("Successfully pulled"), "a pod pulled a preloaded image")
+				if strings.Contains(line, "already present on machine") {
+					cached++
+				}
+			}
+		}
+		_, _ = fmt.Fprintf(GinkgoWriter, "preloaded-image Pulled events, all cached: %d\n", cached)
+	})
+
 	// After each test, check for failures and collect logs, events,
 	// and pod descriptions for debugging.
 	AfterEach(func() {
 		specReport := CurrentSpecReport()
 		if specReport.Failed() {
-			By("Fetching controller manager pod logs")
-			cmd := exec.Command("kubectl", "logs", controllerPodName, "-n", namespace)
-			controllerLogs, err := utils.Run(cmd)
-			if err == nil {
-				_, _ = fmt.Fprintf(GinkgoWriter, "Controller logs:\n %s", controllerLogs)
-			} else {
-				_, _ = fmt.Fprintf(GinkgoWriter, "Failed to get Controller logs: %s", err)
+			// Every replica, and each one's previous container too: a manager that
+			// exited (leader election lost, say) keeps its reason only there.
+			By("Fetching controller manager pod logs, current and previous")
+			cmd := exec.Command("kubectl", "get", "pods", "-l", "control-plane=controller-manager",
+				"-n", namespace, "-o", "name")
+			podList, err := utils.Run(cmd)
+			if err != nil {
+				_, _ = fmt.Fprintf(GinkgoWriter, "Failed to list controller pods: %s", err)
+			}
+			for _, pod := range utils.GetNonEmptyLines(podList) {
+				for _, previous := range []bool{false, true} {
+					cmd = exec.Command("kubectl", "logs", pod, "-n", namespace, fmt.Sprintf("--previous=%t", previous))
+					controllerLogs, err := utils.Run(cmd)
+					switch {
+					case err == nil:
+						_, _ = fmt.Fprintf(GinkgoWriter, "Controller logs (%s, previous=%t):\n %s", pod, previous, controllerLogs)
+					case previous:
+						_, _ = fmt.Fprintf(GinkgoWriter, "No previous container for %s (it has not restarted): %s\n", pod, err)
+					default:
+						_, _ = fmt.Fprintf(GinkgoWriter, "Failed to get Controller logs (%s): %s", pod, err)
+					}
+				}
 			}
 
 			By("Fetching Kubernetes events")
@@ -244,13 +283,13 @@ var _ = Describe("Manager", Ordered, func() {
 			By("creating the curl-metrics pod to access the metrics endpoint")
 			cmd = exec.Command("kubectl", "run", "curl-metrics", "--restart=Never",
 				"--namespace", namespace,
-				"--image=curlimages/curl:latest",
+				"--image="+curlImage,
 				"--overrides",
 				fmt.Sprintf(`{
 					"spec": {
 						"containers": [{
 							"name": "curl",
-							"image": "curlimages/curl:latest",
+							"image": %q,
 							"command": ["/bin/sh", "-c"],
 							"args": [
 								"for i in $(seq 1 30); do curl -v -k -H 'Authorization: Bearer %s' https://%s.%s.svc.cluster.local:8443/metrics && exit 0 || sleep 2; done; exit 1"
@@ -270,7 +309,7 @@ var _ = Describe("Manager", Ordered, func() {
 						}],
 						"serviceAccountName": "%s"
 					}
-				}`, token, metricsServiceName, namespace, serviceAccountName))
+				}`, curlImage, token, metricsServiceName, namespace, serviceAccountName))
 			_, err = utils.Run(cmd)
 			Expect(err).NotTo(HaveOccurred(), "Failed to create curl-metrics pod")
 
