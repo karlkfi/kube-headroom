@@ -96,7 +96,7 @@ func PodCPURequestMilli(rcs []ResizableContainer) int64 {
 // effectively unbounded and must have a limit set (§6.2, policy CurrentLimit=0).
 //
 // Request-less containers are skipped: Headroom never sets a limit on them (§5.4,
-// splitLimit omits them), so their perpetually-unset limit must not drag the
+// SplitLimit omits them), so their perpetually-unset limit must not drag the
 // aggregate to 0 — that would make an otherwise-bounded pod look unlimited every
 // reconcile and re-patch it forever, breaking the §7 zero-churn guarantee (Q24).
 func PodCurrentLimitMilli(rcs []ResizableContainer) int64 {
@@ -111,6 +111,62 @@ func PodCurrentLimitMilli(rcs []ResizableContainer) int64 {
 		sum += c.LimitMilli
 	}
 	return sum
+}
+
+// SplitLimit distributes a pod-level target CPU limit across its resizable
+// containers pro-rata by CPU request, in whole milli-cores, so the per-container
+// limits sum exactly to the pod target and each stays at or above its own
+// request. Containers are returned in input order; the largest fractional
+// remainders receive the leftover milli-cores.
+//
+// A container with zero CPU request is omitted from the result entirely: it
+// receives no computed burst and its limit is left untouched (§5.4), matching
+// the birth-limit webhook. Assigning it a limit of 0 would write limits.cpu:"0",
+// which reads back as "unset" and makes the pod look unbounded forever — a
+// re-patch every debounce cycle that breaks the §7 zero-churn guarantee (Q24).
+func SplitLimit(targetMilli int64, rcs []ResizableContainer) map[string]int64 {
+	out := make(map[string]int64, len(rcs))
+	totalReq := PodCPURequestMilli(rcs)
+	if totalReq <= 0 || len(rcs) == 0 {
+		return out
+	}
+
+	type rem struct {
+		name string
+		frac float64
+		idx  int
+	}
+	var assigned int64
+	rems := make([]rem, 0, len(rcs))
+	for i, c := range rcs {
+		if c.RequestMilli <= 0 {
+			continue // §5.4: request-less container gets no burst; leave its limit untouched
+		}
+		exact := float64(targetMilli) * float64(c.RequestMilli) / float64(totalReq)
+		base := max(int64(exact), c.RequestMilli) // floor, never below own request
+		out[c.Name] = base
+		assigned += base
+		rems = append(rems, rem{name: c.Name, frac: exact - float64(int64(exact)), idx: i})
+	}
+
+	// Distribute any leftover (from flooring) to the largest fractional parts.
+	leftover := targetMilli - assigned
+	if leftover <= 0 {
+		return out
+	}
+	slices.SortStableFunc(rems, func(a, b rem) int {
+		if a.frac != b.frac {
+			if a.frac > b.frac {
+				return -1
+			}
+			return 1
+		}
+		return a.idx - b.idx
+	})
+	for i := range int(leftover) {
+		out[rems[i%len(rems)].name]++
+	}
+	return out
 }
 
 // OptedOut reports whether the pod explicitly opts out of management with the
@@ -263,9 +319,10 @@ func PodBookedCPUMilli(pod *corev1.Pod) int64 {
 
 // LimitRangeCapMilli is the pod target a raise stops at under the given LimitRanges
 // (§8.3), or 0 when none of them bounds CPU. It restates each rule the apiserver checks on
-// a resize as a pod total. The target splits pro-rata by request (splitLimit), so a
+// a resize as a pod total. The target splits pro-rata by request (SplitLimit), so a
 // per-container max binds through the largest request and a per-container ratio
-// through whichever request leaves the least room, while a per-pod rule also counts
+// through whichever request leaves the least room, and each is lifted from there for as
+// long as the rounded split of every target up to it fits. A per-pod rule also counts
 // the limits of request-less containers, which Headroom leaves alone. The result can
 // sit below the pod's request when a LimitRange postdates the pod; no resize can
 // satisfy that one.
@@ -284,7 +341,13 @@ func LimitRangeCapMilli(pod *corev1.Pod, rcs []ResizableContainer, limitRanges [
 	podRequests := resourcehelper.PodRequests(pod, resourcehelper.PodResourcesOptions{ExcludeOverhead: true})
 	podRequest := podRequests.Cpu().MilliValue()
 
-	limit := math.Inf(1)
+	limit, podLimit := math.Inf(1), math.Inf(1)
+	bounds := make([]int64, len(rcs)) // the largest limit each container's rules admit; 0 = none
+	bound := func(i int, v int64) {
+		if bounds[i] == 0 || v < bounds[i] {
+			bounds[i] = v
+		}
+	}
 	for i := range limitRanges {
 		for _, item := range limitRanges[i].Spec.Limits {
 			maxCPU, hasMax := item.Max[corev1.ResourceCPU]
@@ -298,27 +361,67 @@ func LimitRangeCapMilli(pod *corev1.Pod, rcs []ResizableContainer, limitRanges [
 				if hasRatio {
 					limit = min(limit, containerRatioCapMilli(rcs, ratioMilli, total))
 				}
+				for j, c := range rcs {
+					if hasMax {
+						bound(j, maxCPU.MilliValue())
+					}
+					if hasRatio && c.RequestMilli > 0 {
+						bound(j, ratioLimitMilli(ratioMilli, c.RequestMilli))
+					}
+				}
 			case corev1.LimitTypePod:
 				if hasMax {
-					limit = min(limit, maxMilli-untouched)
+					podLimit = min(podLimit, maxMilli-untouched)
 				}
 				if hasRatio {
-					limit = min(limit, float64(ratioLimitMilli(ratioMilli, podRequest))-untouched)
+					podLimit = min(podLimit, float64(ratioLimitMilli(ratioMilli, podRequest))-untouched)
 				}
 			}
 		}
 	}
+	limit = min(limit, podLimit)
 	if limit >= math.MaxInt64 {
 		return 0
 	}
-	return max(int64(limit), 1) // 0 means no cap, and a rule leaving no room is still a cap
+	capMilli := int64(limit)
+	if capMilli >= int64(total) && podLimit > limit {
+		capMilli = raiseWhileSplitFits(capMilli, podLimit, rcs, bounds)
+	}
+	return max(capMilli, 1) // 0 means no cap, and a rule leaving no room is still a cap
+}
+
+// maxCapWalk bounds raiseWhileSplitFits. The walk ends within about total ÷ smallest
+// request milli-cores of its start, so it binds only for a request far below its
+// neighbours, where stopping early leaves the cap short rather than unsafe.
+const maxCapWalk = 1000
+
+// raiseWhileSplitFits lifts a cap that splits inside every per-container rule one
+// milli-core at a time, for as long as SplitLimit keeps each share within its bound.
+// It stops at the first target that does not fit, rather than at the highest one that
+// does, because the policy may pick any target up to the cap and splits are not
+// monotone: a target can fit while one below it rounds a share past its limit.
+func raiseWhileSplitFits(capMilli int64, ceiling float64, rcs []ResizableContainer, bounds []int64) int64 {
+	for range maxCapWalk {
+		next := capMilli + 1
+		if float64(next) > ceiling {
+			break
+		}
+		split := SplitLimit(next, rcs)
+		for i, c := range rcs {
+			if bounds[i] > 0 && c.RequestMilli > 0 && split[c.Name] > bounds[i] {
+				return capMilli
+			}
+		}
+		capMilli = next
+	}
+	return capMilli
 }
 
 // containerRatioCapMilli is a pod target that keeps every container's share within
-// its own ratio limit however the remainders fall. splitLimit rounds a share up to
+// its own ratio limit however the remainders fall. SplitLimit rounds a share up to
 // the next milli-core, so a share at or below a whole limit stays there, where
 // ratio×total can round one past it. A very small request can hold this near the
-// pod's total request even though a higher target would happen to split safely.
+// pod's total request, which raiseWhileSplitFits then lifts.
 func containerRatioCapMilli(rcs []ResizableContainer, ratioMilli int64, total float64) float64 {
 	limit := math.Inf(1)
 	for _, c := range rcs {

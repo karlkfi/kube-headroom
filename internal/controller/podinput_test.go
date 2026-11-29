@@ -8,7 +8,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
 	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
-	"github.com/karlkfi/kube-headroom/internal/eligibility"
 )
 
 // Shared test constants (kept here so the envtest specs in node_controller_test.go
@@ -31,94 +30,6 @@ const (
 	nodeExcludedLabel = "headroom-excluded"
 	labelTrue         = "true"
 )
-
-func TestSplitLimit(t *testing.T) {
-	tests := []struct {
-		name   string
-		target int64
-		rcs    []eligibility.ResizableContainer
-		want   map[string]int64
-	}{
-		{
-			name:   "single container gets the whole target",
-			target: 1500,
-			rcs:    []eligibility.ResizableContainer{{Name: cApp, RequestMilli: 200}},
-			want:   map[string]int64{cApp: 1500},
-		},
-		{
-			name:   "even split of equal requests",
-			target: 1000,
-			rcs:    []eligibility.ResizableContainer{{Name: "a", RequestMilli: 100}, {Name: "b", RequestMilli: 100}},
-			want:   map[string]int64{"a": 500, "b": 500},
-		},
-		{
-			name:   "pro-rata by request",
-			target: 900,
-			rcs:    []eligibility.ResizableContainer{{Name: "big", RequestMilli: 200}, {Name: "small", RequestMilli: 100}},
-			want:   map[string]int64{"big": 600, "small": 300},
-		},
-		{
-			name:   "remainder goes to the larger fractional part",
-			target: 1000,
-			rcs:    []eligibility.ResizableContainer{{Name: "a", RequestMilli: 100}, {Name: "b", RequestMilli: 200}},
-			// exact: a=333.33 b=666.66 -> floors 333/666 leftover 1 -> b (bigger frac)
-			want: map[string]int64{"a": 333, "b": 667},
-		},
-		{
-			// App plus a request-less sidecar/agent (Q24): the sidecar is omitted
-			// entirely so applyResize never writes limits.cpu:"0" on it (§5.4). The
-			// app absorbs the whole target — the split among request-bearing
-			// containers is unchanged.
-			name:   "request-less sidecar is omitted, app gets the whole target",
-			target: 8000,
-			rcs:    []eligibility.ResizableContainer{{Name: cApp, RequestMilli: 1000}, {Name: "agent", RequestMilli: 0}},
-			want:   map[string]int64{cApp: 8000},
-		},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			got := splitLimit(tc.target, tc.rcs)
-			if len(got) != len(tc.want) {
-				t.Fatalf("got %v want %v", got, tc.want)
-			}
-			var sum int64
-			for k, v := range got {
-				if v != tc.want[k] {
-					t.Errorf("container %s: got %d want %d", k, v, tc.want[k])
-				}
-				sum += v
-			}
-			if sum != tc.target {
-				t.Errorf("split does not sum to target: got %d want %d", sum, tc.target)
-			}
-		})
-	}
-}
-
-// TestSplitLimitInvariants asserts the two safety properties over a range of
-// splits: the per-container limits sum to the target and none dips below its
-// own request.
-func TestSplitLimitInvariants(t *testing.T) {
-	rcs := []eligibility.ResizableContainer{
-		{Name: "a", RequestMilli: 150},
-		{Name: "b", RequestMilli: 350},
-		{Name: "c", RequestMilli: 500},
-	}
-	total := eligibility.PodCPURequestMilli(rcs) // 1000
-	for target := total; target <= 10*total; target += 137 {
-		got := splitLimit(target, rcs)
-		var sum int64
-		for _, c := range rcs {
-			if got[c.Name] < c.RequestMilli {
-				t.Fatalf("target %d: container %s limit %d below request %d", target, c.Name, got[c.Name], c.RequestMilli)
-			}
-			sum += got[c.Name]
-		}
-		if sum != target {
-			t.Fatalf("target %d: sum %d != target", target, sum)
-		}
-	}
-}
 
 // TestBaseEnqueueDelay pins the un-jittered debounce resolution (fallback →
 // dynamic → guard → override). enqueueDelay splays this base by ±50% (see

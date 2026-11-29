@@ -191,19 +191,18 @@ var _ = Describe("NodeReconciler and namespace LimitRanges (§8.3)", func() {
 			[]corev1.Container{qosContainer("", 100, 200, 0, 0)}, nil, int64(400)),
 	)
 
-	// A fractional ratio×request is not a limit any share can hold, and splitLimit
-	// rounds one share up, so ratio×total itself is refused. The cap is safe rather
-	// than tight here: wantCap+1 can round the other way and be admitted.
+	// A fractional ratio×request is not a limit any share can hold, and SplitLimit
+	// rounds one share up, so ratio×total itself is refused and the cap stops one short.
 	DescribeTable("keeps a raise inside a fractional ratio",
-		func(ratio string, containers, sidecars []corev1.Container, refused, wantCap, wantLimit int64) {
+		func(ratio string, containers, sidecars []corev1.Container, wantCap, wantLimit int64) {
 			createLimitRange("rule", ratioOf(corev1.LimitTypeContainer, ratio))
 			node := nextNode()
 			makeNodeWithMemory(node, 8)
 			pod := createShapedPod(node, containers, sidecars)
 			Expect(capOf(pod)).To(Equal(wantCap))
 
-			err := r.applyResize(ctx, pod, refused)
-			Expect(apierrors.IsForbidden(err)).To(BeTrue(), "ratio×total must be refused, got: %v", err)
+			err := r.applyResize(ctx, pod, wantCap+1)
+			Expect(apierrors.IsForbidden(err)).To(BeTrue(), "one milli-core past the cap must be refused, got: %v", err)
 
 			denied := result(resultLimitRangeDenied)
 			_, err = r.Reconcile(ctx, reconcile.Request{Name: node})
@@ -215,42 +214,45 @@ var _ = Describe("NodeReconciler and namespace LimitRanges (§8.3)", func() {
 		},
 		Entry("round requests", "1.25",
 			[]corev1.Container{qosContainer("", 250, 260, 0, 0), qosContainer("", 150, 160, 0, 0)}, nil,
-			int64(500), int64(498), int64(490)),
+			int64(499), int64(490)),
 		Entry("two containers", "1.5",
 			[]corev1.Container{qosContainer("", 105, 110, 0, 0), qosContainer("", 95, 100, 0, 0)}, nil,
-			int64(300), int64(298), int64(290)),
+			int64(299), int64(290)),
 		Entry("a native sidecar", "1.5",
 			[]corev1.Container{qosContainer("", 95, 100, 0, 0)},
 			[]corev1.Container{qosContainer("", 105, 110, 0, 0)},
-			int64(300), int64(298), int64(290)),
+			int64(299), int64(290)),
 		Entry("a larger ratio", "2.5",
 			[]corev1.Container{qosContainer("", 101, 150, 0, 0), qosContainer("", 99, 150, 0, 0)}, nil,
-			int64(500), int64(498), int64(490)),
+			int64(499), int64(490)),
 	)
 
-	// The documented cost of that safety (§8.3): a very small request holds the whole
-	// pod at its total request, though a higher target would split inside the rule.
-	DescribeTable("stops short of a fractional ratio over a very small request",
-		func(containers []corev1.Container, wantDenied, wantLimit, admitted int64) {
+	// A very small request leaves its own share no room under a fractional ratio, but
+	// the larger share still has some: the cap walks up while the rounded split fits.
+	// Both pods predate the LimitRange.
+	DescribeTable("reaches past a fractional ratio over a very small request",
+		func(containers []corev1.Container, wantCap, wantLimit int64) {
 			node := nextNode()
 			makeNodeWithMemory(node, 8)
 			pod := createShapedPod(node, containers, nil)
 			createLimitRange("rule", ratioOf(corev1.LimitTypeContainer, "1.05"))
-			Expect(capOf(pod)).To(Equal(eligibility.PodCPURequestMilli(eligibility.ResizableContainers(pod))))
+			Expect(capOf(pod)).To(Equal(wantCap))
+
+			err := r.applyResize(ctx, pod, wantCap+1)
+			Expect(apierrors.IsForbidden(err)).To(BeTrue(), "one milli-core past the cap must be refused, got: %v", err)
 
 			denied := result(resultLimitRangeDenied)
-			_, err := r.Reconcile(ctx, reconcile.Request{Name: node})
+			_, err = r.Reconcile(ctx, reconcile.Request{Name: node})
 			Expect(err).NotTo(HaveOccurred())
-			Expect(result(resultLimitRangeDenied)).To(Equal(denied + float64(wantDenied)))
+			Expect(result(resultLimitRangeDenied)).To(Equal(denied), "the clamp must prevent the refusal")
 			Expect(limitSum(pod)).To(Equal(wantLimit))
-			Expect(r.applyResize(ctx, pod, admitted)).To(Succeed(), "a higher target was available")
 		},
-		Entry("a memory-pinned pod's QoS floor is refused",
+		Entry("a memory-pinned pod gets its QoS floor bent to the cap",
 			[]corev1.Container{qosContainer("", 100, 200, 64, 64), qosContainer("", 10, 20, 64, 64)},
-			int64(1), int64(220), int64(115)),
-		Entry("a plain pod gets no burst",
+			int64(115), int64(115)),
+		Entry("a plain pod gets burst",
 			[]corev1.Container{qosContainer("", 1000, 2000, 0, 0), qosContainer("", 10, 20, 0, 0)},
-			int64(0), int64(1010), int64(1060)),
+			int64(1060), int64(1060)),
 	)
 
 	It("brings a running pod's limit down to a max below it", func() {
