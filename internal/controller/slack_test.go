@@ -182,7 +182,7 @@ func TestBookedExcessDoesNotChangeDistributionBasis(t *testing.T) {
 	if target != 3250 {
 		t.Errorf("target = %dm, want request 500m + slack 2750m", target)
 	}
-	split := splitLimit(target, rcs)
+	split := eligibility.SplitLimit(target, rcs)
 	if split[cApp]+split["worker"] != target {
 		t.Errorf("split %v does not sum to target %dm", split, target)
 	}

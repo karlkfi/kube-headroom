@@ -392,7 +392,7 @@ func (r *NodeReconciler) noteVPASkip(pod *corev1.Pod, vpaName string) {
 // pro-rata across containers so their limits sum to the target.
 func (r *NodeReconciler) applyResize(ctx context.Context, pod *corev1.Pod, targetMilli int64) error {
 	rcs := eligibility.ResizableContainers(pod)
-	perContainer := splitLimit(targetMilli, rcs)
+	perContainer := eligibility.SplitLimit(targetMilli, rcs)
 	if len(perContainer) == 0 {
 		return nil
 	}
