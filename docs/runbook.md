@@ -71,7 +71,8 @@ properties; the ResourceQuota one is the sharp edge.
   [tenant guide](tenant-guide.md#vpa) for the recipe. Headroom notices a VPA change
   within about 30 seconds, and it reads VPAs with `list` alone, so the chart's RBAC
   works whether or not the CRD is installed. The preflight script warns on each VPA
-  that can write CPU limits. The default 128Mi limit held 20,000 VPAs
+  that can write CPU limits. That needs `list` on `verticalpodautoscalers` in the
+  namespace; without it the script warns that it skipped the check. The default 128Mi limit held 20,000 VPAs
   and 3,000 small pending pods on kind, but peaked as high as 122MiB, so raise
   `resources.limits.memory` before a cluster reaches those counts.
 - **Containers without a CPU request are never capped.** Headroom manages a pod
@@ -351,17 +352,17 @@ Prometheus series (design §8.1):
   VPA can write their CPU limit. `kubectl get vpa -A` shows the VPAs.
 - `headroom_vpa_api_state{state}` — 1 for the last VPA list's outcome: `served`,
   `absent` (no CRD), `forbidden` (RBAC) or `failing`. Every replica exports it.
-  Under `failing` the controller keeps its last list, and one restarted during the
-  failure has none, so it manages pods that are under a VPA and
-  `headroom_node_vpa_skipped_pods` reads 0.
+  Under `forbidden` the controller drops its list, so it manages pods that are
+  under a VPA and `headroom_node_vpa_skipped_pods` reads 0. Under `failing` it
+  keeps its last list, and only one restarted during the failure does the same.
 
 The Grafana dashboard (`dashboards/headroom.json`) overlays
 `headroom_pod_limit_cores` on `container_cpu_cfs_throttled_periods_total`.
 
 **Alerts worth having:** `min_over_time(headroom_node_resizes_deferred[15m]) > 0`
 (a node's kubelet is not converging),
-`min_over_time(headroom_vpa_api_state{state="failing"}[15m]) > 0` (VPAs cannot be
-listed), any `result="quota-denied"` (a namespace
+`min_over_time(headroom_vpa_api_state{state=~"failing|forbidden"}[15m]) > 0` (VPAs
+cannot be listed), any `result="quota-denied"` (a namespace
 violates the quota preflight), and `headroom_reconcile_duration_seconds` p99
 climbing (cache or API pressure).
 

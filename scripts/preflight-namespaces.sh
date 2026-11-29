@@ -12,7 +12,8 @@
 #          what Headroom can set, but none produces 403s on its own.
 #   WARN   a VerticalPodAutoscaler that can write CPU limits: Headroom leaves its
 #          pods unmanaged. Containers are not read, so a VPA with no "*" policy
-#          is reported even if it names every container.
+#          is reported even if it names every container. Also warns when you may
+#          not list VPAs in a namespace, whose VPA check is then skipped.
 #
 # Exit status: 0 clean (or warnings only), 1 at least one ERROR (or any WARN
 # under --strict), 2 the check could not run (bad usage, kubectl failure).
@@ -28,7 +29,7 @@ namespaces=()
 for arg in "$@"; do
   case "${arg}" in
     --strict) strict=1 ;;
-    -h|--help) sed -n '2,19p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
     -*) echo "unknown flag: ${arg}" >&2; exit 2 ;;
     *) namespaces+=("${arg}") ;;
   esac
@@ -79,6 +80,13 @@ for ns in "${namespaces[@]}"; do
   done <<<"${range_warns}"
 
   [[ ${vpa_served} -eq 1 ]] || continue
+  # can-i prints "no" and exits 1 on a denial; any other failure surfaces below.
+  can_list="$(kubectl auth can-i list verticalpodautoscalers.autoscaling.k8s.io -n "${ns}" 2>/dev/null)" || true
+  if [[ "${can_list}" == no* ]]; then
+    echo "WARN  ${ns}: not allowed to list VerticalPodAutoscalers, so they were not checked (runbook#preflight)"
+    warnings=$((warnings + 1))
+    continue
+  fi
   vpas="$(kubectl get verticalpodautoscalers.autoscaling.k8s.io -n "${ns}" -o json)" || exit 2
   # The same defaulting as internal/eligibility/vpa.go.
   vpa_warns="$(jq -r 'def writes: .mode != "Off" and .controlledValues != "RequestsOnly"
