@@ -45,16 +45,35 @@ workflow preserves this; don't "fix" it.
    A failed candidate means fixing forward and cutting `rc.2`. Any tag with a
    `-` is a pre-release: the workflow pushes only its own image tag, never
    `:latest`, and marks its GitHub Release as a pre-release, so it never
-   becomes the repository's Latest release.
-
-   Once the final release ships, delete the rc tags, releases, and ghcr package
-   versions. Deleting a package version removes every tag on it, so first
-   confirm each rc version carries only its own tag:
+   becomes the repository's Latest release. Confirm both after the candidate's
+   workflow finishes: the first command prints `true`, and the second prints
+   the same digest it did before the rc tag was pushed.
 
    ```sh
-   gh api /users/karlkfi/packages/container/kube-headroom/versions \
-     --jq '.[] | select(.metadata.container.tags | length > 0)
-           | [.name, (.metadata.container.tags | join(","))] | @tsv'
+   gh release view vX.Y.Z-rc.N --json isPrerelease --jq .isPrerelease
+   docker buildx imagetools inspect ghcr.io/karlkfi/kube-headroom:latest \
+     --format '{{.Manifest.Digest}}'
+   ```
+
+   Once the final release ships, delete the rc tags, releases, and ghcr package
+   versions. Each multi-arch push makes five package versions: the tagged
+   index and four untagged children (an image and an attestation for each of
+   amd64 and arm64). An rc's cleanup deletes all five. The children's digests
+   are in the index:
+
+   ```sh
+   docker buildx imagetools inspect --raw ghcr.io/karlkfi/kube-headroom:X.Y.Z-rc.N \
+     | jq -r '.manifests[].digest'
+   ```
+
+   Deleting a version removes every tag on it, so first list the versions
+   with their tags and check the rc index carries only its own tag and none of
+   its children is also listed under the final release's index:
+
+   ```sh
+   gh api --paginate /users/karlkfi/packages/container/kube-headroom/versions \
+     --jq '.[] | [.id, .name, (.metadata.container.tags | join(","))] | @tsv'
+   gh api -X DELETE /users/karlkfi/packages/container/kube-headroom/versions/<id>
    ```
 
 3. **Tag the release** once a candidate passes. The commit can differ from the
