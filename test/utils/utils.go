@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	. "github.com/onsi/ginkgo/v2" // nolint:revive,staticcheck
 )
@@ -131,6 +132,41 @@ func LoadImageToKindClusterWithName(name string) error {
 	cmd := exec.Command(kindBinary, kindOptions...)
 	_, err := Run(cmd)
 	return err
+}
+
+// PullImageOnKindNodes pulls a registry image into every node of the kind
+// cluster once, so pods that reference it by digest start without a registry
+// request. It retries, since this is the one pull the suite still makes.
+func PullImageOnKindNodes(ref string) error {
+	cluster := defaultKindCluster
+	if v, ok := os.LookupEnv("KIND_CLUSTER"); ok {
+		cluster = v
+	}
+	kindBinary := defaultKindBinary
+	if v, ok := os.LookupEnv("KIND"); ok {
+		kindBinary = v
+	}
+	out, err := Run(exec.Command(kindBinary, "get", "nodes", "--name", cluster))
+	if err != nil {
+		return err
+	}
+	nodes := GetNonEmptyLines(out)
+	if len(nodes) == 0 {
+		return fmt.Errorf("kind cluster %q has no nodes", cluster)
+	}
+	for _, node := range nodes {
+		for attempt := 1; ; attempt++ {
+			_, err = Run(exec.Command("docker", "exec", node, "crictl", "pull", ref))
+			if err == nil {
+				break
+			}
+			if attempt == 3 {
+				return err
+			}
+			time.Sleep(time.Duration(attempt) * 5 * time.Second)
+		}
+	}
+	return nil
 }
 
 // GetNonEmptyLines converts given command output string into individual objects

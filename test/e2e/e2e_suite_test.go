@@ -18,6 +18,14 @@ import (
 var (
 	// managerImage is the manager image to be built and loaded for testing.
 	managerImage = "example.com/kube-headroom:v0.0.1"
+	// curlImage and pauseImage are pinned by digest and pulled onto the kind nodes
+	// once in BeforeSuite. A digest reference defaults to imagePullPolicy
+	// IfNotPresent, so the pods the specs create make no registry request; a
+	// `latest` tag would default to Always and pull on every scrape pod.
+	curlImage = "curlimages/curl@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93" // 8.23.0
+	// pause holds a pod Running with a fixed, near-zero CPU footprint; the probe's
+	// limit is a pure function of its request and node slack, not its usage (§5.5).
+	pauseImage = "registry.k8s.io/pause@sha256:ee6521f290b2168b6e0935a181d4cff9be1ac3f505666ef0e3c98fae8199917a" // 3.10
 	// shouldCleanupCertManager tracks whether CertManager was installed by this suite.
 	shouldCleanupCertManager = false
 )
@@ -45,6 +53,11 @@ var _ = BeforeSuite(func() {
 	By("loading the manager image on Kind")
 	err = utils.LoadImageToKindClusterWithName(managerImage)
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to load the manager image into Kind")
+
+	By("pulling the test pod images onto the Kind nodes")
+	for _, image := range []string{curlImage, pauseImage} {
+		ExpectWithOffset(1, utils.PullImageOnKindNodes(image)).To(Succeed(), "Failed to pull %s onto Kind", image)
+	}
 
 	configureKubectlKubeRC()
 	setupCertManager()

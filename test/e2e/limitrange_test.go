@@ -249,14 +249,14 @@ func resizeResultCount(result string) float64 {
 	leaderIP, err := kubectl("get", "pod", leaderPod(), "-n", namespace, "-o", "jsonpath={.status.podIP}")
 	Expect(err).NotTo(HaveOccurred())
 	// The pod reads its own token, so the token stays out of the logged command.
-	_, err = kubectl("run", pod, "--restart=Never", "--namespace", namespace, "--image=curlimages/curl:latest",
+	_, err = kubectl("run", pod, "--restart=Never", "--namespace", namespace, "--image="+curlImage,
 		"--overrides", fmt.Sprintf(`{"spec":{"serviceAccountName":%q,"containers":[{
-			"name":"curl","image":"curlimages/curl:latest","command":["/bin/sh","-c"],
+			"name":"curl","image":%q,"command":["/bin/sh","-c"],
 			"args":["for i in $(seq 1 30); do curl -sS -k -H \"Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\" https://%s:8443/metrics && exit 0 || sleep 2; done; exit 1"],
 			"securityContext":{"readOnlyRootFilesystem":true,"allowPrivilegeEscalation":false,
 				"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":1000,
 				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`,
-			serviceAccountName, strings.TrimSpace(leaderIP)))
+			serviceAccountName, curlImage, strings.TrimSpace(leaderIP)))
 	Expect(err).NotTo(HaveOccurred())
 	defer func() {
 		_, _ = kubectl("delete", "pod", pod, "-n", namespace, "--ignore-not-found", "--wait=false")

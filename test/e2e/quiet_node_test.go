@@ -185,16 +185,25 @@ func quietNodeSpecs() {
 // startScraper runs the pod quiet specs read /metrics through. Its namespace and
 // service account are the ones the metrics NetworkPolicy and RBAC admit.
 func startScraper() {
-	_, err := kubectl("run", scraperPod, "--restart=Never", "--namespace", namespace, "--image=curlimages/curl:latest",
+	_, err := kubectl("run", scraperPod, "--restart=Never", "--namespace", namespace, "--image="+curlImage,
 		"--overrides", fmt.Sprintf(`{"spec":{"serviceAccountName":%q,"terminationGracePeriodSeconds":1,"containers":[{
-			"name":"curl","image":"curlimages/curl:latest","command":["sleep","3600"],
+			"name":"curl","image":%q,"command":["sleep","3600"],
 			"securityContext":{"readOnlyRootFilesystem":true,"allowPrivilegeEscalation":false,
 				"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":1000,
-				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`, serviceAccountName))
+				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`, serviceAccountName, curlImage))
 	Expect(err).NotTo(HaveOccurred())
 	Eventually(func(g Gomega) {
 		g.Expect(podPhase(g, namespace, scraperPod)).To(Equal("Running"))
 	}).WithTimeout(3 * time.Minute).WithPolling(time.Second).Should(Succeed())
+	// The kubelet's Pulled event says whether it used the preloaded image; a pull
+	// here means a scrape pod can fail on a registry blip.
+	Eventually(func(g Gomega) {
+		pulled, err := kubectl("get", "events", "-n", namespace, "--field-selector",
+			"involvedObject.name="+scraperPod+",reason=Pulled", "-o", "jsonpath={.items[*].message}")
+		g.Expect(err).NotTo(HaveOccurred())
+		_, _ = fmt.Fprintf(GinkgoWriter, "scraper Pulled event: %s\n", pulled)
+		g.Expect(pulled).To(ContainSubstring("already present on machine"), "scraper image was pulled, not preloaded")
+	}).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(Succeed())
 }
 
 // leaderMetric reads one unlabeled-or-fully-labeled series from the leader's /metrics
