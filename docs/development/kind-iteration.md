@@ -32,10 +32,36 @@ kind load docker-image headroom:$TAG --name <cluster>
 A content-addressable tag (commit SHA plus a counter) guarantees the kubelet
 pulls what you just built.
 
+## Deploy it the first time
+
+The Deployment comes from the operator Helm chart, which by default asks
+cert-manager for the webhook's serving cert, and a fresh kind cluster has no
+cert-manager. Install it first, at the version the e2e suite pins
+(`certmanagerVersion` in `test/utils/utils.go`). Then install the CRD chart
+and deploy the operator pointing at the image you just loaded:
+
+```
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.20.2/cert-manager.yaml
+kubectl wait deployment.apps/cert-manager-webhook --for condition=Available \
+  --namespace cert-manager --timeout 5m
+make install
+make deploy IMG=headroom:$TAG
+```
+
+`make test-e2e` installs cert-manager only when none is present, and then
+uninstalls it when it finishes. Install it yourself first, as above, and the
+suite leaves it in place on a reused cluster.
+
+`make deploy` runs `helm upgrade --install` with `image.repository` and
+`image.tag` split out of `IMG`. The chart's `imagePullPolicy` is
+`IfNotPresent`, so the kubelet uses the image `kind load` put on the node
+rather than trying to pull `headroom:$TAG` from a registry. Both targets act on
+the current kubecontext, so check it first.
+
 ## Roll the new image without redeploying
 
-Once the Deployment exists, don't re-apply manifests for a code change — just
-point it at the new tag:
+Once the Deployment exists, don't re-run Helm for a code change — just point it
+at the new tag:
 
 ```
 kubectl set image deployment/kube-headroom-controller-manager manager=headroom:$TAG -n kube-headroom-system
@@ -43,7 +69,9 @@ kubectl rollout status deployment/kube-headroom-controller-manager -n kube-headr
 ```
 
 `kubectl set image` triggers a rollout in place; `rollout status` blocks until
-the new pod is serving. This is the hot path of the loop.
+the new pod is serving. This is the hot path of the loop. Helm doesn't know
+about the change, so the next `make deploy` resets the image to whatever `IMG`
+it's given.
 
 ## Debug with targeted pods
 
@@ -73,6 +101,8 @@ stay running.
 1. Edit Go.
 2. `make test` (catch it before the cluster — see [testing.md](testing.md)).
 3. Build with a unique tag, `kind load`.
-4. `kubectl set image` + `rollout status`.
+4. First time: cert-manager, then `make install` +
+   `make deploy IMG=headroom:$TAG`. After that:
+   `kubectl set image` + `rollout status`.
 5. Poke with a probe pod; read limits, events, logs.
 6. Repeat. Recreate the cluster only when its shape changes.

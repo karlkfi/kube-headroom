@@ -2,9 +2,11 @@
 
 House rules for how Headroom presents itself on the API surface — labels,
 annotations, conditions, events, and metrics. These keep the controller
-explainable with two commands (`kubectl describe` + a metrics scrape) and keep
-the observability work (Q7) consistent. **This doc informs Q7**; treat it as the
-spec for those patterns until they land.
+explainable with two commands (`kubectl describe` + a metrics scrape). The
+controller implements them in
+[`internal/controller/observability.go`](../../internal/controller/observability.go)
+and [`metrics.go`](../../internal/controller/metrics.go); new labels,
+conditions, events, and metrics follow the same rules.
 
 ## Enum-keyword label values, never booleans
 

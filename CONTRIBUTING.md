@@ -17,16 +17,22 @@ is the agent-facing companion to this guide; the two intentionally overlap.
 
 ## Before you open a PR
 
-Run the one-command gate, which mirrors CI:
+Run the one-command gate:
 
 ```sh
 make check
 ```
 
-It runs: `golangci-lint`, generated-file drift check, backlog lint, shellcheck,
-doc-link check, and the unit tests (envtest). **CI is authoritative** — some
-tools (`shellcheck`, and heavier tiers) are skipped locally if absent, so a
-green `make check` is a strong signal, not a guarantee.
+It runs most of the PR gates: lint, generated-file, vendor and Helm-sync
+drift, the chart lint and render, backlog lint, shellcheck, doc links,
+workflow hygiene, and the unit tests (envtest). The `check:` line in the
+`Makefile` is the full list. It doesn't run everything CI runs:
+`govulncheck`, the golangci-lint config check (`make lint-config`), plan
+hygiene, the e2e suite, and the website build (`make site-landing`, which
+rejects a bare version in the landing pages, and its metadata check) run only
+in CI unless you run them yourself. `shellcheck` is
+skipped locally if it isn't installed. **CI is authoritative**: a green
+`make check` is a strong signal, not a guarantee.
 
 For controller changes, also run the e2e suite against a throwaway kind cluster:
 
@@ -40,14 +46,22 @@ make test-e2e   # never against a real dev/prod cluster
 |---|---|
 | Fast policy unit tests | `go test ./internal/policy/` |
 | Full unit tests (envtest) | `make test` |
-| Regenerate CRDs/RBAC/deepcopy | `make manifests generate` |
+| Regenerate CRDs/RBAC/deepcopy and sync the charts | `make manifests generate helm-sync` |
+| Refresh vendored deps | `make vendor` |
 | Vulnerability scan | `make govulncheck` |
 | Run against current kubecontext | `make run` |
 
 **After editing API types or `+kubebuilder:` markers**, run
-`make manifests generate` and commit the result — the `generate-drift` CI check
-fails otherwise. Never hand-edit generated files (`**/zz_generated*.go`,
-`config/crd`, `config/rbac`, `PROJECT`).
+`make manifests generate helm-sync` and commit the result. CI's
+`generate-drift` check fails if `config/` is stale, and `verify-helm-sync`
+fails if the charts' copies of the CRD, RBAC, and webhook manifests are. Never
+hand-edit generated files (`**/zz_generated*.go`, `config/crd`, `config/rbac`,
+`config/webhook/manifests.yaml`, `PROJECT`, and the synced files under
+`charts/`).
+
+**Dependencies are vendored.** After changing imports or `go.mod`, run
+`make vendor` and commit `go.mod`, `go.sum`, and `vendor/` together; CI's
+`verify-vendor` check fails otherwise.
 
 ## Backlog
 

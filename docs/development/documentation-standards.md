@@ -13,8 +13,8 @@ adjectives, delete them. Marketing verbs (*seamless*, *powerful*, *robust*,
 
 ## Be honest about "not yet implemented"
 
-This project is in early development and the docs say so plainly. If a feature
-isn't built, mark it — "not yet implemented," "planned for Q7," or a link to the
+This project is pre-1.0 (API `v1alpha1`) and the docs say so plainly. If a feature
+isn't built, mark it — "not yet implemented," "planned for Q&lt;n&gt;," or a link to the
 backlog row — rather than describing the intended behavior in the present tense.
 A reader must never have to guess whether a doc describes today's code or a
 future goal. The README's status banner is the model.
@@ -50,11 +50,16 @@ Scheduler (CFS) quota," "Vertical Pod Autoscaler (VPA)" — then use the short
 form. Exceptions are terms a Kubernetes reader never spells out (CPU, YAML,
 API, CRD). When in doubt, expand it.
 
-## The doc-update matrix (planned)
+## The doc-update matrix
 
-Once `docs/operations/` exists (runbook, tenant guide — Q9), add a small
-change-type → docs matrix here: e.g. "changed a policy invariant → update the
-design doc + policy tests"; "added a metric → update the operations runbook +
-[kubernetes-conventions.md](kubernetes-conventions.md)." The matrix turns "which
-docs must I touch?" from memory into a lookup. Deferred until there are enough
-operational docs to make it worth the table; coordinate with Q9.
+Which docs a change has to touch, as a lookup rather than from memory:
+
+| Change | Also update |
+|---|---|
+| A policy invariant | [the design doc](../design.md) and the `internal/policy/` tests |
+| A metric | the runbook's [metrics catalog](../runbook.md#metrics-and-dashboards) |
+| A new label, condition, event, or metric pattern | [kubernetes-conventions.md](kubernetes-conventions.md) |
+| A `HeadroomConfig` field or chart value | the runbook's [install section](../runbook.md#install-and-roll-out) |
+| Tenant-visible behavior (labels, annotations, limits) | [the tenant guide](../tenant-guide.md) |
+| A new page under `docs/` | its meta description and sidebar entry in `website/.vitepress/config.mjs` |
+| The release pipeline | [releasing.md](releasing.md) |

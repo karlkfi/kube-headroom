@@ -17,7 +17,10 @@ workflow preserves this; don't "fix" it.
 ## Steps
 
 1. **Prep the announcement first** — a news post under [`docs/news/`](../news/)
-   (dated file + entry in `index.md` and the VitePress sidebar), the matching
+   (dated file, an entry in `index.md`, and in
+   `website/.vitepress/config.mjs` both a sidebar link and a meta description
+   in the `descriptions` map; without the description the post inherits the
+   site-wide one and CI's site-metadata check fails), the matching
    `version` and `announcement` in
    [`website/release.json`](../../website/release.json), plus any landing-page
    copy updates. The landing page never spells the version out:

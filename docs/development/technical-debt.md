@@ -14,7 +14,7 @@ Decide explicitly — un-triaged debt is the kind that hurts.
   specific site. A flag is a *tracked* promise, not a `// TODO` that rots.
 - **Defer** — real but not yet worth doing, with a concrete revive trigger. File
   it as a `status: deferred` item with the condition that should bring
-  it back (e.g. "revive when `docs/operations/` exists"). Deferring without a
+  it back (e.g. "revive when Kubernetes 1.38 ships"). Deferring without a
   trigger is just declining with extra steps.
 - **Decline** — a deliberate non-goal. Say so, once, in the canonical place (the
   design doc's out-of-scope list or a plan doc), so it doesn't get re-proposed.
