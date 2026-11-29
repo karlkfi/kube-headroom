@@ -68,10 +68,10 @@ kubebuilder v4 project. API group / annotation prefix: **`kube-headroom.dev`**
   and deploys to GitHub Pages. The landing half is *stamped*, not copied:
   `make site-landing` substitutes `{{VERSION}}` and `{{ANNOUNCEMENT}}` from
   `website/release.json` and rejects a bare version written into the HTML, so
-  bump `release.json` at release time and never a version literal. Requires
-  Node 22 + `npm ci` in `website/` —
-  without it there is no local preview and changes can only be verified from
-  CI's build artifact.
+  bump `release.json` at release time and never a version literal. The docs
+  half needs Node 22 + `npm ci` in `website/`; on a host without Node, run the
+  same npm commands in the `node:22` image (Commands table). `make
+  site-landing` and `make site-metadata` are Python and need neither.
 - `tools/` — separate Go module (`//go:build tools` pattern) pinning the
   build-tool versions (controller-gen, kustomize, golangci-lint, govulncheck,
   helm). The Makefile `go build`s each from here; bump versions in
@@ -141,6 +141,7 @@ kubecontext.
 | Install website deps (Node 22) | `cd website && npm ci` |
 | Preview the docs subsite | `cd website && npm run docs:dev` |
 | Build the docs subsite | `cd website && npm run docs:build` |
+| Same, with no host Node (leaves Linux binaries in `website/node_modules`) | `docker run --rm -v "$(pwd)":/w -w /w/website node:22 sh -c 'npm ci && npm run docs:build'` |
 | Assemble the landing pages, stamping the release | `make site-landing DIST=dist` |
 | Check a built site's SEO metadata | `make site-metadata DIST=dist` |
 
