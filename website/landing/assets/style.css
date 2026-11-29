@@ -74,17 +74,13 @@ code {
 }
 
 /* ============ ANNOUNCE BANNER ============ */
-/* Fixed single-line height so the absolutely-positioned nav below can offset
-   by a known amount; long text truncates instead of wrapping. */
+/* 36px tall on one line; wraps when the text doesn't fit. */
 .announce {
   display: block;
-  height: 36px;
-  line-height: 36px;
-  padding: 0 24px;
+  line-height: 20px;
+  padding: 8px 24px 7px;
   text-align: center;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  text-wrap: balance;
   background: var(--panel);
   border-bottom: 1px solid var(--line);
   font-family: var(--mono);
@@ -101,10 +97,13 @@ code {
   background: var(--amber);
   color: var(--ground);
   font-size: 10px;
+  line-height: 16px;
   letter-spacing: 2px;
   font-weight: 700;
 }
-.announce + .nav { top: 36px; }
+@media (max-width: 720px) { .announce { padding-inline: 16px; letter-spacing: 0; } }
+/* The nav is absolute; `auto` keeps it right under the banner at any height. */
+.announce + .nav { top: auto; }
 
 /* ============ NAV ============ */
 .nav {
