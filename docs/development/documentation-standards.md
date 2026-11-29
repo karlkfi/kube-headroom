@@ -57,7 +57,9 @@ Which docs a change has to touch, as a lookup rather than from memory:
 | Change | Also update |
 |---|---|
 | A policy invariant | [the design doc](../design.md) and the `internal/policy/` tests |
-| A metric, event, or condition | [the runbook](../runbook.md) and [kubernetes-conventions.md](kubernetes-conventions.md) |
+| A metric | the runbook's [metrics catalog](../runbook.md#metrics-and-dashboards) |
+| A new label, condition, event, or metric pattern | [kubernetes-conventions.md](kubernetes-conventions.md) |
+| A `HeadroomConfig` field or chart value | the runbook's [install section](../runbook.md#install-and-roll-out) |
 | Tenant-visible behavior (labels, annotations, limits) | [the tenant guide](../tenant-guide.md) |
 | A new page under `docs/` | its meta description and sidebar entry in `website/.vitepress/config.mjs` |
 | The release pipeline | [releasing.md](releasing.md) |

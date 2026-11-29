@@ -27,8 +27,10 @@ It runs most of the PR gates: lint, generated-file, vendor and Helm-sync
 drift, the chart lint and render, backlog lint, shellcheck, doc links,
 workflow hygiene, and the unit tests (envtest). The `check:` line in the
 `Makefile` is the full list. It doesn't run everything CI runs:
-`govulncheck`, plan hygiene, the e2e suite, and the website build and its
-metadata check run only in CI unless you run them yourself. `shellcheck` is
+`govulncheck`, the golangci-lint config check (`make lint-config`), plan
+hygiene, the e2e suite, and the website build (`make site-landing`, which
+rejects a bare version in the landing pages, and its metadata check) run only
+in CI unless you run them yourself. `shellcheck` is
 skipped locally if it isn't installed. **CI is authoritative**: a green
 `make check` is a strong signal, not a guarantee.
 
