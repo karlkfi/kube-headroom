@@ -34,9 +34,6 @@ const (
 	// birthJob is a short-lived Job whose single pod exercises the mutating
 	// webhook's birth-limit seeding through the real apiserver admission path.
 	birthJob = "headroom-birth"
-	// pause holds a pod Running with a fixed, near-zero CPU footprint; the probe's
-	// limit is a pure function of its request and node slack, not its usage (§5.5).
-	pauseImage = "registry.k8s.io/pause:3.10"
 
 	// probeRequestMilli is the probe's CPU request. With the default maxMultiplier
 	// of 10, its generous ceiling on a slack-rich node is request x 10.
