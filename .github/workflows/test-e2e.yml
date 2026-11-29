@@ -54,4 +54,4 @@ jobs:
         run: kind version
 
       - name: Running Test e2e
-        run: make test-e2e
+        run: make test-e2e E2E_PREREQS=
