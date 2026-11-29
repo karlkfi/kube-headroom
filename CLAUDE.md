@@ -11,7 +11,9 @@ docs: `docs/runbook.md` (operators), `docs/tenant-guide.md` (app teams),
 
 - **Feature branches + PRs**, never direct commits to `main`. Branch per task
   (`feat/…`, `chore/…`, `fix/…`), push, open a PR with `gh pr create`; Karl
-  merges. CI (lint, test, e2e, backlog) runs on the PR.
+  merges. Seven workflows run on PRs — Checks, Lint, Tests, E2E Tests,
+  Helm, Backlog, website (`.github/workflows/`) — and Release runs on `v*`
+  tags.
 - **Conventional commits** (`feat:`, `fix:`, `chore:`, `docs:`, `test:`).
 - **Licensing** — Apache-2.0 (root `LICENSE`, copyright Karl Isenberg). Do
   **not** add per-file license/copyright headers: `hack/boilerplate.go.txt` is
