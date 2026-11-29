@@ -441,7 +441,11 @@ are safe.
   throttling — i.e., plain Kubernetes. Neither is worse than not running it.
 - **API-server pressure:** rate limits (`perNodePatchesPerSecond`,
   `clientQPS`/`clientBurst`) bound the write load (`clientQPS` and `clientBurst`
-  are read once at startup, so changing them needs a manager restart); the degraded mode is
+  are read once at startup, so changing them needs a manager restart). The client
+  budget covers every request the controller makes, and a pod's first resize
+  costs three (the resize, its status annotation and a `CPULimitAdjusted`
+  event), so turning `dryRun` off over 480 pods takes about 27s at the default
+  50; the degraded mode is
   staleness, which is safe per above. If you must shed load fast, raise the
   deadband or set `dryRun: true`.
 - **Two leaders (split brain):** leader election prevents it; even if violated,
