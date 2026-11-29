@@ -179,6 +179,8 @@
     gap: 22px;
   }
   @media (max-width: 860px) { .howto { grid-template-columns: 1fr; } }
+  /* Lets a long <pre> line scroll in its box instead of widening the column. */
+  .howto-item { min-width: 0; }
   .howto-item h3 {
     font-family: var(--display);
     font-size: 16px;
