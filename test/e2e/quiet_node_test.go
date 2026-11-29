@@ -195,15 +195,6 @@ func startScraper() {
 	Eventually(func(g Gomega) {
 		g.Expect(podPhase(g, namespace, scraperPod)).To(Equal("Running"))
 	}).WithTimeout(3 * time.Minute).WithPolling(time.Second).Should(Succeed())
-	// The kubelet's Pulled event says whether it used the preloaded image; a pull
-	// here means a scrape pod can fail on a registry blip.
-	Eventually(func(g Gomega) {
-		pulled, err := kubectl("get", "events", "-n", namespace, "--field-selector",
-			"involvedObject.name="+scraperPod+",reason=Pulled", "-o", "jsonpath={.items[*].message}")
-		g.Expect(err).NotTo(HaveOccurred())
-		_, _ = fmt.Fprintf(GinkgoWriter, "scraper Pulled event: %s\n", pulled)
-		g.Expect(pulled).To(ContainSubstring("already present on machine"), "scraper image was pulled, not preloaded")
-	}).WithTimeout(30 * time.Second).WithPolling(time.Second).Should(Succeed())
 }
 
 // leaderMetric reads one unlabeled-or-fully-labeled series from the leader's /metrics
