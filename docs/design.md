@@ -247,14 +247,16 @@ filled in from its containers at create. A pod-level CPU limit, set or filled in
 bounds the pod in its own cgroup. Without one, a container with no CPU limit has
 no ceiling at all, because Headroom gives it no birth limit and never resizes it;
 the optional admission policy rejects that shape where it is applied. The webhook
-applies the same gate, because the controller would never adjust a seed, and one
-above a pod-level CPU limit would fail the pod's create. The cost with the gate on
+applies this gate too, and also skips an empty block (below), because the
+controller would never adjust a seed, and one above a pod-level CPU limit would
+fail the pod's create. The cost with the gate on
 runs both ways. A pod could shrink on a full node and now keeps its limit, and a limit
 Headroom set before the upgrade stays until the pod is recreated, even with slack
 free. An empty `resources: {}` is not pod-level resources to this gate, but what
 happens next depends on the version: 1.37 keeps such a pod Burstable and Headroom
 manages it, while 1.35 and 1.36.1 class it BestEffort whatever its containers
-request, so Headroom does not. The webhook skips an empty block as well. Measured
+request, so Headroom does not. The webhook skips an empty block anyway, though the
+controller's gate does not. Measured
 on kind 1.35.0 and 1.36.1 before it did, it seeded 200m on a 100m request, the
 container's cgroup enforced that, and the controller never raised it while slack
 lifted a control pod to 1 CPU. On 1.37 the skip costs such a pod only its birth
