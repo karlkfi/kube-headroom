@@ -77,7 +77,7 @@ test: manifests generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
 .PHONY: check
-check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template backlog-lint shellcheck release-check-test doc-links workflow-hygiene test ## Run all fast pre-review checks (mirrors CI). Green here == green in CI.
+check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template backlog-lint shellcheck release-check-test doc-links workflow-hygiene test ## Run the fast pre-review checks. CI also runs govulncheck, plan hygiene, e2e and the website build.
 
 .PHONY: vendor
 vendor: ## Refresh go.mod/go.sum and the checked-in vendor/ tree.
