@@ -69,6 +69,8 @@ git tag v1.6.0
 expect pass v1.6.0 "a final tag on the candidate's own commit passes"
 
 expect fail v1.7 "a malformed tag fails"
+expect fail vbogus-1 "a malformed pre-release tag fails"
+expect fail v1.2-rc.1 "a pre-release of a malformed version fails"
 expect fail v9.9.9 "a final tag with no candidate and no tag object fails"
 
 git tag v1.8.0

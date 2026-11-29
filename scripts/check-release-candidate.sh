@@ -3,7 +3,7 @@
 #
 # Usage: check-release-candidate.sh <tag>
 #
-# A pre-release tag (anything with a `-`, such as v1.2.3-rc.1) passes. A final
+# A tag must be vX.Y.Z or vX.Y.Z-<suffix>. A pre-release (v1.2.3-rc.1) passes. A final
 # tag vX.Y.Z needs a vX.Y.Z-rc.N tag, and every path that changed between the
 # newest such candidate and the final tag must be docs-only: under docs/ or
 # website/, or a Markdown file at the repo root.
@@ -21,15 +21,15 @@ output() {
   if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "$1" >>"$GITHUB_OUTPUT"; fi
 }
 
+if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+  echo "check-release-candidate: $tag is not vX.Y.Z or a pre-release of one." >&2
+  exit 1
+fi
+
 if [[ $tag == *-* ]]; then
   echo "check-release-candidate: $tag is a pre-release; nothing to check."
   output prerelease=true
   exit 0
-fi
-
-if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-  echo "check-release-candidate: $tag is not vX.Y.Z or a pre-release of one." >&2
-  exit 1
 fi
 
 newest_rc=$(git tag -l "${tag}-rc.*" |

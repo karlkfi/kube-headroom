@@ -80,6 +80,8 @@ workflow preserves this; don't "fix" it.
    newest candidate's only in docs-only paths: anything under `docs/` or
    `website/`, or a Markdown file at the repo root such as `README.md`.
    Anything else is code the candidate never ran, so cut another candidate.
+   The check compares against the highest-numbered rc, so to ship an earlier
+   candidate's commit after abandoning a later one, cut `rc.N+1` at that commit.
 
    ```sh
    git tag -a vX.Y.Z -m "kube-headroom vX.Y.Z" <commit>
