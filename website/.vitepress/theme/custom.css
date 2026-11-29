@@ -33,3 +33,21 @@
 .vp-doc .custom-block.warning {
   border-color: rgba(255, 210, 63, 0.45);
 }
+
+/* VitePress shows the full navbar menu from 768px, but beside our brand and
+   "/ DOCS" it only fits from 944px. Keep the hamburger and its screen up to
+   959px, where the sidebar layout starts. */
+@media (min-width: 768px) and (max-width: 959px) {
+  .VPNav .VPNavBar .VPNavBarMenu,
+  .VPNav .VPNavBar .VPNavBarExtra {
+    display: none;
+  }
+
+  .VPNav .VPNavBar .VPNavBarHamburger {
+    display: flex;
+  }
+
+  header.VPNav .VPNavScreen {
+    display: block;
+  }
+}
