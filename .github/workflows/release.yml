@@ -30,9 +30,22 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Derive image version from tag
+      # A pre-release tag (vX.Y.Z-rc.N, anything with a `-`) gets only its own
+      # version tag: `latest` moves on a final release alone.
+      - name: Derive image tags from tag
         id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          image=ghcr.io/karlkfi/kube-headroom
+          {
+            echo "tags<<EOF"
+            echo "${image}:${version}"
+            case "$version" in
+              *-*) ;;
+              *) echo "${image}:latest" ;;
+            esac
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
@@ -55,9 +68,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/karlkfi/kube-headroom:${{ steps.version.outputs.version }}
-            ghcr.io/karlkfi/kube-headroom:latest
+          tags: ${{ steps.version.outputs.tags }}
 
   push-charts:
     name: Package and push charts to ghcr
@@ -128,5 +139,10 @@ jobs:
           [runbook](https://github.com/karlkfi/kube-headroom/blob/${TAG}/docs/runbook.md)
           for preflight and rollout.
           EOF
+          # A pre-release must not become the repository's Latest release.
+          prerelease=()
+          case "$VERSION" in
+            *-*) prerelease=(--prerelease) ;;
+          esac
           gh release create "$TAG" --verify-tag --title "$TAG" \
-            --generate-notes --notes-file notes.md
+            "${prerelease[@]}" --generate-notes --notes-file notes.md
