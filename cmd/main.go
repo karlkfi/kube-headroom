@@ -16,6 +16,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
+	"k8s.io/client-go/util/flowcontrol"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
@@ -165,8 +166,7 @@ func main() {
 	// of the singleton is needed because the manager's cache isn't up yet.
 	restConfig := ctrl.GetConfigOrDie()
 	qps, burst := bootstrapRateLimits(context.Background(), restConfig)
-	restConfig.QPS = qps
-	restConfig.Burst = burst
+	shareClientRateLimit(restConfig, qps, burst)
 	setupLog.Info("Applied client rate limits", "qps", qps, "burst", burst)
 
 	mgr, err := ctrl.NewManager(restConfig, ctrl.Options{
@@ -261,6 +261,16 @@ func bootstrapRateLimits(ctx context.Context, restConfig *rest.Config) (float32,
 		return defaultClientQPS, defaultClientBurst
 	}
 	return rateLimitsFrom(&hc)
+}
+
+// shareClientRateLimit gives every client built from restConfig one token bucket.
+// With only QPS and Burst set, client-go builds a bucket per REST client, and
+// controller-runtime keeps one per kind and per typed or unstructured form, so a
+// resize and a status annotation write would each get the whole budget.
+func shareClientRateLimit(restConfig *rest.Config, qps float32, burst int) {
+	restConfig.QPS = qps
+	restConfig.Burst = burst
+	restConfig.RateLimiter = flowcontrol.NewTokenBucketRateLimiter(qps, burst)
 }
 
 // rateLimitsFrom resolves the client QPS/burst from a HeadroomConfig, applying
