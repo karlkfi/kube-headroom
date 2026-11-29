@@ -21,7 +21,12 @@ output() {
   if [[ -n ${GITHUB_OUTPUT:-} ]]; then echo "$1" >>"$GITHUB_OUTPUT"; fi
 }
 
-if [[ ! $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+# SemVer 2.0.0 without build metadata: no leading zeros, dot-separated
+# pre-release identifiers that are never empty.
+num='(0|[1-9][0-9]*)'
+ident="($num|[0-9]*[A-Za-z-][0-9A-Za-z-]*)"
+semver="^v$num\.$num\.$num(-$ident(\.$ident)*)?$"
+if [[ ! $tag =~ $semver ]]; then
   echo "check-release-candidate: $tag is not vX.Y.Z or a pre-release of one." >&2
   exit 1
 fi

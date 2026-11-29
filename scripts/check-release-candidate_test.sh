@@ -71,6 +71,11 @@ expect pass v1.6.0 "a final tag on the candidate's own commit passes"
 expect fail v1.7 "a malformed tag fails"
 expect fail vbogus-1 "a malformed pre-release tag fails"
 expect fail v1.2-rc.1 "a pre-release of a malformed version fails"
+expect fail v1.0.0-. "an empty pre-release identifier fails"
+expect fail v1.0.0-rc..1 "an empty identifier between dots fails"
+expect fail v01.0.0-rc.1 "a leading zero in the version fails"
+expect fail v1.0.0-rc.01 "a leading zero in a numeric identifier fails"
+expect pass v1.0.0-beta-2.x.7 "hyphens and alphanumerics in identifiers pass"
 expect fail v9.9.9 "a final tag with no candidate and no tag object fails"
 
 git tag v1.8.0
