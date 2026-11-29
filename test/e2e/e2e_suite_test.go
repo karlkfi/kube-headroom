@@ -55,9 +55,7 @@ var _ = BeforeSuite(func() {
 	ExpectWithOffset(1, err).NotTo(HaveOccurred(), "Failed to load the manager image into Kind")
 
 	By("pulling the test pod images onto the Kind nodes")
-	for _, image := range []string{curlImage, pauseImage} {
-		ExpectWithOffset(1, utils.PullImageOnKindNodes(image)).To(Succeed(), "Failed to pull %s onto Kind", image)
-	}
+	// inversion: preload disabled, the Pulled-event AfterEach must go red
 
 	configureKubectlKubeRC()
 	setupCertManager()
