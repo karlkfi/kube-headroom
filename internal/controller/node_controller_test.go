@@ -226,9 +226,9 @@ var _ = Describe("NodeReconciler", func() {
 	}
 
 	// podStatusAnnotation reads and parses the kube-headroom.dev/status annotation.
-	podStatusAnnotation := func(ns, name string) map[string]any {
+	podStatusAnnotation := func(name string) map[string]any {
 		var pod corev1.Pod
-		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &pod)).To(Succeed())
+		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: nsA, Name: name}, &pod)).To(Succeed())
 		raw := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]
 		if raw == "" {
 			return nil
@@ -545,7 +545,7 @@ var _ = Describe("NodeReconciler", func() {
 		reconcileNode(node)
 		Eventually(func() int64 { return podLimitMilli(nsA, "annotated") }).Should(Equal(int64(8000)))
 
-		st := podStatusAnnotation(nsA, "annotated")
+		st := podStatusAnnotation("annotated")
 		Expect(st).NotTo(BeNil())
 		Expect(st["policy"]).To(Equal("proportional-v1"))
 		Expect(st["targetLimit"]).To(Equal("8000m"))
@@ -567,8 +567,8 @@ var _ = Describe("NodeReconciler", func() {
 
 		reconcileNode(node)
 
-		Eventually(func() map[string]any { return podStatusAnnotation(nsA, "dryannot") }).ShouldNot(BeNil())
-		st := podStatusAnnotation(nsA, "dryannot")
+		Eventually(func() map[string]any { return podStatusAnnotation("dryannot") }).ShouldNot(BeNil())
+		st := podStatusAnnotation("dryannot")
 		Expect(st).To(HaveKeyWithValue("dryRun", true))
 		Expect(st["targetLimit"]).To(Equal("8000m"))
 		// Annotated, but the limit itself was never patched.
@@ -609,6 +609,52 @@ var _ = Describe("NodeReconciler", func() {
 		Expect(testutil.ToFloat64(nodeFactor.WithLabelValues(node))).To(BeNumerically(">", 1.0))
 		Expect(testutil.ToFloat64(nodeManagedPods.WithLabelValues(node))).To(BeNumerically("==", 1))
 		Expect(testutil.ToFloat64(resizesTotal.WithLabelValues(resultApplied))).To(BeNumerically(">", before))
+	})
+
+	DescribeTable("removes the status annotation once it stops managing a pod, keeping the limit (§8.1)",
+		func(stopManaging func(*corev1.Pod)) {
+			applyConfig(false)
+			makeManagedNamespace()
+			node := nextNode()
+			makeNode(node, 8)
+			name := "released-" + node
+			makeBurstablePod(nsA, name, node, 1000, 0)
+			reconcileNode(node)
+			Expect(podStatusAnnotation(name)).NotTo(BeNil())
+
+			var pod corev1.Pod
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: nsA, Name: name}, &pod)).To(Succeed())
+			stopManaging(&pod)
+			reconcileNode(node)
+
+			Expect(podStatusAnnotation(name)).To(BeNil())
+			Expect(podLimitMilli(nsA, name)).To(Equal(int64(8000)))
+		},
+		Entry("the pod opts out", func(pod *corev1.Pod) {
+			pod.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
+		}),
+		Entry("its namespace is excluded", func(*corev1.Pod) {
+			applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+				spec.ExcludedNamespaces = []string{nsA}
+			})
+		}),
+	)
+
+	It("keeps the status annotation while a pod holds its share through a backoff (§6.4)", func() {
+		applyConfig(false)
+		makeManagedNamespace()
+		node := nextNode()
+		makeNode(node, 8)
+		makeBurstablePod(nsA, "backedoff", node, 1000, 0)
+		reconcileNode(node)
+		before := podStatusAnnotation("backedoff")
+		Expect(before).NotTo(BeNil())
+
+		r.setBackoffKey(nsA + "/backedoff")
+		reconcileNode(node)
+
+		Expect(podStatusAnnotation("backedoff")).To(Equal(before))
 	})
 
 	It("exports a pod_limit_cores series and the cluster pods_managed gauge (§8.1)", func() {

@@ -9,6 +9,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
+	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
 	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
 	"github.com/karlkfi/kube-headroom/internal/policy"
@@ -104,6 +105,26 @@ func (r *NodeReconciler) writePodStatus(ctx context.Context, pod *corev1.Pod, de
 		return fmt.Errorf("marshal status patch: %w", err)
 	}
 	return r.Patch(ctx, pod, client.RawPatch(types.MergePatchType, body))
+}
+
+// clearUnmanagedStatus removes the status annotation from pods this node no longer
+// manages, whatever the reason, so it never describes a ceiling Headroom has stopped
+// moving (§8.1). A pod holding its share through a backoff is still managed.
+func (r *NodeReconciler) clearUnmanagedStatus(ctx context.Context, inputs []policy.PodInput, byKey map[string]*corev1.Pod) {
+	patch := client.RawPatch(types.MergePatchType,
+		[]byte(`{"metadata":{"annotations":{"`+kubeheadroomv1alpha1.AnnotationStatus+`":null}}}`))
+	for _, in := range inputs {
+		pod := byKey[in.Key]
+		if in.Managed || in.HoldsShare || pod == nil {
+			continue
+		}
+		if _, ok := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]; !ok {
+			continue
+		}
+		if err := r.Patch(ctx, pod, patch); client.IgnoreNotFound(err) != nil {
+			logf.FromContext(ctx).V(1).Info("status annotation removal failed", "pod", in.Key, "err", err.Error())
+		}
+	}
 }
 
 // recordEvent emits a Kubernetes event on the pod via the events/v1 API,

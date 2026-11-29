@@ -78,6 +78,15 @@ var (
 		Help:      "Number of Headroom-managed pods on the node whose kubelet has deferred a CPU-limit resize.",
 	}, []string{nodeLabel})
 
+	// nodeVPASkippedPods counts the pods on the node that only a VPA keeps Headroom
+	// off (§6.3). It reads 0 whenever the controller sees no VPA, including while it
+	// cannot list them, which headroom_vpa_api_state tells apart.
+	nodeVPASkippedPods = prometheus.NewGaugeVec(prometheus.GaugeOpts{
+		Namespace: metricNamespace,
+		Name:      "node_vpa_skipped_pods",
+		Help:      "Number of pods on the node left unmanaged because a VerticalPodAutoscaler can write their CPU limit.",
+	}, []string{nodeLabel})
+
 	// resizesTotal counts CPU-limit resize decisions by outcome. The applied and
 	// dry-run series are the money counters (rate of writes / would-be writes);
 	// the rest mirror the §6.4 refusal paths for alerting.
@@ -120,7 +129,7 @@ var (
 )
 
 func init() {
-	metrics.Registry.MustRegister(nodeFactor, nodeSlackCores, nodeManagedPods, nodeResizesDeferred, resizesTotal, reconcileDuration, podLimitCores, podsManaged)
+	metrics.Registry.MustRegister(nodeFactor, nodeSlackCores, nodeManagedPods, nodeResizesDeferred, nodeVPASkippedPods, resizesTotal, reconcileDuration, podLimitCores, podsManaged)
 	// Pre-create the counter series so each exports 0 from process start, making
 	// rate()-based alerts well-defined before the first resize ever happens.
 	for _, r := range []string{resultApplied, resultDryRun, resultInfeasible, resultQuotaDenied, resultLimitRangeDenied, resultForbidden, resultConflict, resultError} {

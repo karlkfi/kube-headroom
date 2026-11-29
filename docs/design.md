@@ -276,7 +276,8 @@ until VPA scales it or the pod is recreated. Headroom does not restore the origi
 limit, because that would be one more write to a field it has just given up. The
 webhook applies the same gate: VPA leaves an absent limit absent, and a seed would give it one to scale. The
 controller emits one `VPAManagesLimit` warning per pod and VPA, and again after a
-restart. The pod's `kube-headroom.dev/status` annotation stays as last written.
+restart. Events expire, so `headroom_node_vpa_skipped_pods` counts the pods a VPA is
+keeping Headroom off (§8.1).
 
 A VPA's `targetRef` names the pod's topmost controller. VPA walks owner references to
 find it, which takes a read per level, so Headroom compares the pod's controller and
@@ -369,10 +370,10 @@ It also removes the "must pre-declare a CPU limit" eligibility requirement, guar
 
 Design rule: **any observed throttling must be explainable in two kubectl commands.**
 
-- Annotation on every managed pod, updated on change:
+- Annotation on every managed pod, updated on change, and removed once Headroom stops managing the pod for any reason (VPA, opt-out, namespace or node exclusion), so it never describes a ceiling that no longer moves. The limit itself stays. A backoff (§6.4) does not remove it:
   `kube-headroom.dev/status: {"factor":"2.00","slack":"8000m","managedRequests":"8000m","nodePods":14,"computedAt":"...","policy":"proportional-v1"}`
 - Kubernetes event per applied change: `CPULimitAdjusted: 1500m → 3000m (node factor 2.00, slack 8/16 cores)`.
-- Metrics: `headroom_node_factor{node}`, `headroom_node_slack_cores{node}`, `headroom_node_managed_pods{node}`, `headroom_pod_limit_cores{pod}`, `headroom_resizes_total{result}`, `headroom_reconcile_duration_seconds`, `headroom_pods_managed`. Ship a Grafana dashboard correlating `headroom_pod_limit_cores` with `container_cpu_cfs_throttled_periods_total` — the money graph: "you were throttled because the node was 94% booked; here's who booked it."
+- Metrics: `headroom_node_factor{node}`, `headroom_node_slack_cores{node}`, `headroom_node_managed_pods{node}`, `headroom_pod_limit_cores{pod}`, `headroom_resizes_total{result}`, `headroom_reconcile_duration_seconds`, `headroom_pods_managed`, `headroom_node_vpa_skipped_pods{node}` (pods only a VPA keeps unmanaged), `headroom_vpa_api_state{state}` (`served` / `absent` / `forbidden` / `failing`, 1 for the last VPA list's outcome, on every replica). Ship a Grafana dashboard correlating `headroom_pod_limit_cores` with `container_cpu_cfs_throttled_periods_total` — the money graph: "you were throttled because the node was 94% booked; here's who booked it."
 - Runbook doc: "My pod is throttled" → is the node full of *requests*? → raise your request or move to a less-booked pool. The answer is never "some agent decided based on a metric you can't see."
 - Future: `kubectl headroom explain <pod>` plugin printing the arithmetic, including a **what-if attribution**: correlate `container_cpu_cfs_throttled_periods_total` (queried at read time from Prometheus) with the policy math to answer "what ceiling would request X have produced under this node's booking." This is the one request-related signal Headroom can provide that VPA cannot.
 
