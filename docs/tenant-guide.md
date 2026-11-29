@@ -61,6 +61,8 @@ Pods that are Guaranteed QoS, BestEffort, set pod-level `spec.resources`, sit un
 of labels (see [applicability](applicability.md)).
 A pod with pod-level `spec.resources` gets no birth limit from Headroom either, so
 without a pod-level CPU limit, any container with no CPU limit has no ceiling at all.
+That includes an empty `resources: {}`: on Kubernetes 1.35 and 1.36.1 it makes the pod
+BestEffort, so Headroom never manages it. Delete the block if you want Headroom to.
 
 ## Every container that does work needs a CPU request
 

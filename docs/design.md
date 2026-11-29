@@ -254,7 +254,11 @@ Headroom set before the upgrade stays until the pod is recreated, even with slac
 free. An empty `resources: {}` is not pod-level resources to this gate, but what
 happens next depends on the version: 1.37 keeps such a pod Burstable and Headroom
 manages it, while 1.35 and 1.36.1 class it BestEffort whatever its containers
-request, so Headroom does not.
+request, so Headroom does not. The webhook skips an empty block as well. Measured
+on kind 1.35.0 and 1.36.1 before it did, it seeded 200m on a 100m request, the
+container's cgroup enforced that, and the controller never raised it while slack
+lifted a control pod to 1 CPU. On 1.37 the skip costs such a pod only its birth
+limit, which the controller sets on its first reconcile.
 
 A VerticalPodAutoscaler that can write a pod's CPU limit disqualifies the pod, and
 its running containers keep whatever limit they have. VPA scales a limit in
