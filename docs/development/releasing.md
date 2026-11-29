@@ -39,8 +39,20 @@ workflow preserves this; don't "fix" it.
    git push origin vX.Y.Z-rc.1
    ```
 
-   A failed candidate means fixing forward and cutting `rc.2`. After the final
-   tag has moved `:latest`, delete the rc tag, release, and ghcr package versions.
+   A failed candidate means fixing forward and cutting `rc.2`. Any tag with a
+   `-` is a pre-release: the workflow pushes only its own image tag, never
+   `:latest`, and marks its GitHub Release as a pre-release, so it never
+   becomes the repository's Latest release.
+
+   Once the final release ships, delete the rc tags, releases, and ghcr package
+   versions. Deleting a package version removes every tag on it, so first
+   confirm each rc version carries only its own tag:
+
+   ```sh
+   gh api /users/karlkfi/packages/container/kube-headroom/versions \
+     --jq '.[] | select(.metadata.container.tags | length > 0)
+           | [.name, (.metadata.container.tags | join(","))] | @tsv'
+   ```
 
 3. **Tag the release** once a candidate passes, on the same commit unless the
    validation produced fixes:
