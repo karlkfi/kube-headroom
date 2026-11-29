@@ -143,6 +143,8 @@ func (p *Poller) Refresh(ctx context.Context) {
 	current := p.byNS
 	p.mu.Unlock()
 
+	reportState(state)
+
 	if state != previousState {
 		log := logf.FromContext(ctx).WithName("vpa-poller")
 		switch state {

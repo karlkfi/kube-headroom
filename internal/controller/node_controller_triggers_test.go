@@ -192,7 +192,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 				cfg, err := r.loadConfig(ctx)
 				Expect(err).NotTo(HaveOccurred())
 
-				inputs, _, err := r.buildInputs(ctx, cfg, []corev1.Pod{*pod}, true)
+				inputs, _, _, err := r.buildInputs(ctx, cfg, []corev1.Pod{*pod}, true)
 				Expect(err).NotTo(HaveOccurred())
 				Expect(inputs[0].Managed).To(Equal(wantManaged))
 				Expect(inputs[0].HoldsShare).To(Equal(wantHolds))

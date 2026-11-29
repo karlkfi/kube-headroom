@@ -189,7 +189,8 @@ spec:
 
 A skipped pod still counts toward its node's slack, and gets no birth limit. If
 Headroom already set a limit, the pod keeps it until VPA scales it or the pod is
-recreated, and its `kube-headroom.dev/status` annotation stays as last written. A
+recreated, but Headroom removes its `kube-headroom.dev/status` annotation. It does
+the same for any pod it stops managing, an opted-out one included. A
 pod with no CPU limit at all stays uncapped.
 
 VPAs in recommendation mode (`updateMode: "Off"`) write nothing and never affect

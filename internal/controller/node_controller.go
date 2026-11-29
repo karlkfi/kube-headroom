@@ -179,7 +179,7 @@ func (r *NodeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	}
 
 	judgedAt := r.clock() // before any pod's backoff verdict, so a window ending mid-pass still requeues
-	inputs, byKey, err := r.buildInputs(ctx, cfg, podList.Items, nodeManaged)
+	inputs, byKey, vpaSkips, err := r.buildInputs(ctx, cfg, podList.Items, nodeManaged)
 	if err != nil {
 		return ctrl.Result{}, err
 	}
@@ -195,6 +195,8 @@ func (r *NodeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 	nodeSlackCores.WithLabelValues(req.Name).Set(float64(stats.SlackMilli) / 1000.0)
 	nodeManagedPods.WithLabelValues(req.Name).Set(float64(len(decisions)))
 	nodeResizesDeferred.WithLabelValues(req.Name).Set(float64(countDeferred(inputs, byKey)))
+	nodeVPASkippedPods.WithLabelValues(req.Name).Set(float64(vpaSkips))
+	r.clearUnmanagedStatus(ctx, inputs, byKey)
 
 	// Per-pod target-limit gauges — the §8.1 money-graph series. Set for every
 	// managed pod's computed target (the ceiling Headroom would/does enforce),
@@ -280,13 +282,14 @@ func (r *NodeReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.
 // pod contributes to slack (§5.4); only eligible, namespace-enrolled, non-backed
 // -off pods are marked Managed and thus receive a limit. A backed-off pod holds
 // its share instead, so its neighbors' targets do not depend on which windows are
-// open (§6.4). It returns the inputs and a key→pod map so decisions can be applied
-// without re-fetching.
-func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, pods []corev1.Pod, nodeManaged bool) ([]policy.PodInput, map[string]*corev1.Pod, error) {
+// open (§6.4). It returns the inputs, a key→pod map so decisions can be applied
+// without re-fetching, and how many pods only a VPA kept out.
+func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, pods []corev1.Pod, nodeManaged bool) ([]policy.PodInput, map[string]*corev1.Pod, int, error) {
 	nsManaged := map[string]bool{}
 	nsLimitRanges := map[string][]corev1.LimitRange{}
 	inputs := make([]policy.PodInput, 0, len(pods))
 	byKey := make(map[string]*corev1.Pod, len(pods))
+	vpaSkips := 0
 
 	for i := range pods {
 		pod := &pods[i]
@@ -303,7 +306,7 @@ func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, p
 				var ns corev1.Namespace
 				if err := r.Get(ctx, types.NamespacedName{Name: pod.Namespace}, &ns); err != nil {
 					if !apierrors.IsNotFound(err) {
-						return nil, nil, fmt.Errorf("get namespace %s: %w", pod.Namespace, err)
+						return nil, nil, 0, fmt.Errorf("get namespace %s: %w", pod.Namespace, err)
 					}
 					ok = false
 				} else {
@@ -317,7 +320,10 @@ func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, p
 				// keeps whatever limit it has (§6.3).
 				vpaName := eligibility.LimitManagingVPA(pod, rcs, r.VPAs.ForNamespace(pod.Namespace))
 				r.noteVPASkip(pod, vpaName)
-				ok = vpaName == ""
+				if vpaName != "" {
+					vpaSkips++
+					ok = false
+				}
 			}
 			managed, holdsShare = ok && !backedOff, ok && backedOff
 		}
@@ -353,7 +359,7 @@ func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, p
 			if !cached {
 				var list corev1.LimitRangeList
 				if err := r.List(ctx, &list, client.InNamespace(pod.Namespace)); err != nil {
-					return nil, nil, fmt.Errorf("list limitranges in %s: %w", pod.Namespace, err)
+					return nil, nil, 0, fmt.Errorf("list limitranges in %s: %w", pod.Namespace, err)
 				}
 				lrs = list.Items
 				nsLimitRanges[pod.Namespace] = lrs
@@ -363,7 +369,7 @@ func (r *NodeReconciler) buildInputs(ctx context.Context, cfg *resolvedConfig, p
 		inputs = append(inputs, input)
 		byKey[pod.Namespace+"/"+pod.Name] = pod
 	}
-	return inputs, byKey, nil
+	return inputs, byKey, vpaSkips, nil
 }
 
 // noteVPASkip warns once per pod and VPA that a VPA keeps Headroom off the pod, and
@@ -562,6 +568,7 @@ func (r *NodeReconciler) forgetNode(node string) {
 	nodeSlackCores.DeleteLabelValues(node)
 	nodeManagedPods.DeleteLabelValues(node)
 	nodeResizesDeferred.DeleteLabelValues(node)
+	nodeVPASkippedPods.DeleteLabelValues(node)
 }
 
 // syncPodMetrics records the pods currently exporting a podLimitCores series for

@@ -22,6 +22,7 @@ import (
 	ctrlconfig "sigs.k8s.io/controller-runtime/pkg/config"
 	"sigs.k8s.io/controller-runtime/pkg/envtest"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
+	"sigs.k8s.io/controller-runtime/pkg/metrics"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
@@ -122,6 +123,32 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 		current.Object["spec"] = vpaWith(mode, controlledValues).Object["spec"]
 		Expect(k8sClient.Update(ctx, current)).To(Succeed())
 	}
+	hasStatus := func(name string) func() bool {
+		return func() bool {
+			var pod corev1.Pod
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &pod)).To(Succeed())
+			_, ok := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]
+			return ok
+		}
+	}
+	// skippedSeries reads the gauge from the registry /metrics serves, where a series
+	// that was never set is absent rather than 0.
+	skippedSeries := func() float64 {
+		GinkgoHelper()
+		families, err := metrics.Registry.Gather()
+		Expect(err).NotTo(HaveOccurred())
+		for _, family := range families {
+			if family.GetName() != "headroom_node_vpa_skipped_pods" {
+				continue
+			}
+			for _, m := range family.GetMetric() {
+				if m.GetLabel()[0].GetValue() == node {
+					return m.GetGauge().GetValue()
+				}
+			}
+		}
+		return -1
+	}
 	loggedState := func() string {
 		var line string
 		sink := funcr.New(func(_, args string) { line = args }, funcr.Options{})
@@ -205,6 +232,8 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 			WithTimeout(10 * time.Second).WithPolling(50 * time.Millisecond).Should(Equal(1))
 		Consistently(warnings).WithTimeout(time.Second).WithPolling(100 * time.Millisecond).Should(BeEmpty())
 		Expect(testutil.ToFloat64(nodeManagedPods.WithLabelValues(node))).To(Equal(2.0))
+		Expect(skippedSeries()).To(Equal(0.0))
+		Eventually(hasStatus(underVPA)).Should(BeTrue())
 	})
 
 	It("skips the pod on a quiet node, warning once, when the VPA starts writing limits", func() {
@@ -217,6 +246,9 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 		}).WithTimeout(10 * time.Second).WithPolling(50 * time.Millisecond).Should(HaveLen(1))
 		Expect(seen[0]).To(ContainSubstring(vpaObject))
 		Expect(testutil.ToFloat64(nodeManagedPods.WithLabelValues(node))).To(Equal(1.0))
+		Eventually(skippedSeries).Should(Equal(1.0))
+		Eventually(hasStatus(underVPA)).Should(BeFalse(), "the ceiling it described no longer moves")
+		Expect(hasStatus(neighbor)()).To(BeTrue())
 	})
 
 	It("leaves the skipped pod's limit alone, still counts it toward slack, and does not warn again", func() {
@@ -242,6 +274,8 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 
 		Eventually(func() int64 { return podLimitMilli(ns, underVPA) }).
 			WithTimeout(10 * time.Second).WithPolling(50 * time.Millisecond).Should(BeNumerically("<", maxTarget))
+		Eventually(skippedSeries).Should(Equal(0.0))
+		Eventually(hasStatus(underVPA)).Should(BeTrue())
 	})
 
 	It("keeps running and manages the pod when the CRD is removed under a limit-managing VPA", func() {
