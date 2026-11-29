@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
 
 	. "github.com/onsi/ginkgo/v2"
@@ -89,6 +90,29 @@ var _ = Describe("Manager", Ordered, func() {
 		_, _ = utils.Run(cmd)
 	})
 
+	// No pod may pull the test images the suite preloads, whichever spec first
+	// ran one: a pull means a registry blip can fail a spec. It runs before the
+	// dump below so a pull here still gets the dump, and before each context's
+	// AfterAll deletes its namespace and the events with it.
+	AfterEach(func() {
+		pulled, err := kubectl("get", "events", "-A", "--field-selector", "reason=Pulled",
+			"-o", `jsonpath={range .items[*]}{.message}{"\n"}{end}`)
+		Expect(err).NotTo(HaveOccurred())
+		cached := 0
+		for line := range strings.Lines(pulled) {
+			for _, image := range []string{curlImage, pauseImage} {
+				if !strings.Contains(line, image) {
+					continue
+				}
+				Expect(line).NotTo(ContainSubstring("Successfully pulled"), "a pod pulled a preloaded image")
+				if strings.Contains(line, "already present on machine") {
+					cached++
+				}
+			}
+		}
+		_, _ = fmt.Fprintf(GinkgoWriter, "preloaded-image Pulled events, all cached: %d\n", cached)
+	})
+
 	// After each test, check for failures and collect logs, events,
 	// and pod descriptions for debugging.
 	AfterEach(func() {
@@ -107,10 +131,13 @@ var _ = Describe("Manager", Ordered, func() {
 				for _, previous := range []bool{false, true} {
 					cmd = exec.Command("kubectl", "logs", pod, "-n", namespace, fmt.Sprintf("--previous=%t", previous))
 					controllerLogs, err := utils.Run(cmd)
-					if err == nil {
+					switch {
+					case err == nil:
 						_, _ = fmt.Fprintf(GinkgoWriter, "Controller logs (%s, previous=%t):\n %s", pod, previous, controllerLogs)
-					} else {
-						_, _ = fmt.Fprintf(GinkgoWriter, "Failed to get Controller logs (%s, previous=%t): %s", pod, previous, err)
+					case previous:
+						_, _ = fmt.Fprintf(GinkgoWriter, "No previous container for %s (it has not restarted): %s\n", pod, err)
+					default:
+						_, _ = fmt.Fprintf(GinkgoWriter, "Failed to get Controller logs (%s): %s", pod, err)
 					}
 				}
 			}
