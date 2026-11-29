@@ -2,8 +2,8 @@
 
 How to cut a release. The pipeline is
 [`.github/workflows/release.yml`](../../.github/workflows/release.yml) — a
-`v*` tag runs three ordered jobs: multi-arch image → Helm charts → GitHub
-Release. Nothing else publishes artifacts.
+`v*` tag runs four ordered jobs: candidate check → multi-arch image → Helm
+charts → GitHub Release. Nothing else publishes artifacts.
 
 ## The one invariant
 
@@ -45,27 +45,57 @@ workflow preserves this; don't "fix" it.
    A failed candidate means fixing forward and cutting `rc.2`. Any tag with a
    `-` is a pre-release: the workflow pushes only its own image tag, never
    `:latest`, and marks its GitHub Release as a pre-release, so it never
-   becomes the repository's Latest release.
-
-   Once the final release ships, delete the rc tags, releases, and ghcr package
-   versions. Deleting a package version removes every tag on it, so first
-   confirm each rc version carries only its own tag:
+   becomes the repository's Latest release. Confirm both after the candidate's
+   workflow finishes: the first command prints `true`, and the second prints
+   the same digest it did before the rc tag was pushed.
 
    ```sh
-   gh api /users/karlkfi/packages/container/kube-headroom/versions \
-     --jq '.[] | select(.metadata.container.tags | length > 0)
-           | [.name, (.metadata.container.tags | join(","))] | @tsv'
+   gh release view vX.Y.Z-rc.N --json isPrerelease --jq .isPrerelease
+   docker buildx imagetools inspect ghcr.io/karlkfi/kube-headroom:latest \
+     --format '{{.Manifest.Digest}}'
    ```
 
-3. **Tag the release** once a candidate passes, on the same commit unless the
-   validation produced fixes:
+   Once the final release ships, delete the rc tags, releases, and ghcr package
+   versions. Each multi-arch push makes five package versions: the tagged
+   index and four untagged children (an image and an attestation for each of
+   amd64 and arm64). An rc's cleanup deletes all five. The children's digests
+   are in the index:
+
+   ```sh
+   docker buildx imagetools inspect --raw ghcr.io/karlkfi/kube-headroom:X.Y.Z-rc.N \
+     | jq -r '.manifests[].digest'
+   ```
+
+   Deleting a version removes every tag on it, so first list the versions
+   with their tags and check the rc index carries only its own tag and none of
+   its children is also listed under the final release's index:
+
+   ```sh
+   gh api --paginate /users/karlkfi/packages/container/kube-headroom/versions \
+     --jq '.[] | [.id, .name, (.metadata.container.tags | join(","))] | @tsv'
+   gh api -X DELETE /users/karlkfi/packages/container/kube-headroom/versions/<id>
+   ```
+
+3. **Tag the release** once a candidate passes. The commit can differ from the
+   newest candidate's only in docs-only paths: anything under `docs/` or
+   `website/`, or a Markdown file at the repo root such as `README.md`.
+   Anything else is code the candidate never ran, so cut another candidate.
+   The check compares against the highest-numbered rc, so to ship an earlier
+   candidate's commit after abandoning a later one, cut `rc.N+1` at that commit.
 
    ```sh
    git tag -a vX.Y.Z -m "kube-headroom vX.Y.Z" <commit>
+   scripts/check-release-candidate.sh vX.Y.Z
    git push origin vX.Y.Z
    ```
 
-4. **Watch the Release workflow** (image → charts → release, in that order —
+   The workflow's first job runs the same script and fails before anything
+   publishes, on a final tag that breaks the rule or has no `vX.Y.Z-rc.N` tag
+   at all. A refused tag stays pushed, so delete it
+   (`git push origin :refs/tags/vX.Y.Z`) before re-tagging.
+
+4. **Watch the Release workflow** (candidate check → image → charts → release,
+   in that order —
    charts are gated on the image so a failed build can't publish a chart
    pointing at a missing image).
 
