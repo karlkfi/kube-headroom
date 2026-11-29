@@ -170,7 +170,10 @@ setup-test-e2e: ## Set up a Kind cluster for e2e tests if it does not exist
 # CertManager is required: config/default deploys the Q6 birth-limit webhook,
 # whose serving cert (webhook-server-cert) is issued by cert-manager. The suite
 # installs it in BeforeSuite unless CERT_MANAGER_INSTALL_SKIP=true.
-test-e2e: setup-test-e2e manifests generate fmt vet ## Run the e2e tests. Expected an isolated environment using Kind.
+# E2E_PREREQS regenerates and vets first for a local run. CI sets it empty:
+# the deploy reads the committed charts, and `make test` vets the same PRs.
+E2E_PREREQS ?= manifests generate fmt vet
+test-e2e: setup-test-e2e $(E2E_PREREQS) ## Run the e2e tests. Expected an isolated environment using Kind.
 	KIND=$(KIND) KIND_CLUSTER=$(KIND_CLUSTER) \
 		go test -tags=e2e ./test/e2e/ -v -ginkgo.v -timeout 20m
 	$(MAKE) cleanup-test-e2e
