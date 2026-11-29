@@ -71,7 +71,9 @@ kubebuilder v4 project. API group / annotation prefix: **`kube-headroom.dev`**
   bump `release.json` at release time and never a version literal. The docs
   half needs Node 22 + `npm ci` in `website/`; on a host without Node, run the
   same npm commands in the `node:22` image (Commands table). `make
-  site-landing` and `make site-metadata` are Python and need neither.
+  site-landing` and `make site-metadata` are Python and need neither, but
+  `site-metadata` checks only what is in `DIST`: copy the built docs into
+  `DIST/docs` first, or it passes on the three landing pages alone.
 - `tools/` — separate Go module (`//go:build tools` pattern) pinning the
   build-tool versions (controller-gen, kustomize, golangci-lint, govulncheck,
   helm). The Makefile `go build`s each from here; bump versions in
