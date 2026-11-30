@@ -317,9 +317,10 @@ Per-pod resize results the controller handles (design §6.4), each with a distin
 | `limitrange-denied` | `403 Forbidden` from a LimitRange the clamp could not satisfy, such as a `max` below the pod's request or one the controller had not yet read | back off like `infeasible`, `ResizeLimitRangeDenied` event quoting the rule |
 | `forbidden` | any other `403 Forbidden`, such as RBAC or an admission webhook | back off like `infeasible`, `ResizeForbidden` event quoting the apiserver |
 
-When a pod's `backoffPeriod` (60s) ends, its node reconciles and retries it without
-waiting for a pod event. A refusal nothing has fixed therefore adds about one to
-its count per minute, per pod, and one warning event. Its neighbors' limits stay
+When a pod's `backoffPeriod` ends, its node reconciles and retries it without
+waiting for a pod event. The period is 60s unless the manager's `--backoff-period`
+flag sets it (chart value `extraArgs`). A refusal nothing has fixed therefore adds
+about one to its count per period, per pod, and one warning event. Its neighbors' limits stay
 where they are: a refused pod keeps its share of the node's slack during the window,
 so a long refusal holds a share nobody uses until the cause is fixed.
 

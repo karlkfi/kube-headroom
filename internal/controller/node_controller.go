@@ -53,9 +53,9 @@ const (
 	// into a single recompute (§6.2). Used when HeadroomConfig is absent.
 	defaultDebouncePeriod = 2 * time.Second
 
-	// defaultBackoffPeriod is how long a pod is skipped after a resize is refused
+	// DefaultBackoffPeriod is how long a pod is skipped after a resize is refused
 	// (admission 403 or kubelet Infeasible) before Headroom retries it (§6.4).
-	defaultBackoffPeriod = 60 * time.Second
+	DefaultBackoffPeriod = 60 * time.Second
 )
 
 // NodeReconciler recomputes and applies managed CPU limits for every pod bound
@@ -76,7 +76,8 @@ type NodeReconciler struct {
 	// spec.debouncePeriod resolved from the live config. Left zero in production
 	// (the config drives the debounce); tests set it for deterministic timing.
 	DebouncePeriod time.Duration
-	// BackoffPeriod is the ineligibility window after a refused resize.
+	// BackoffPeriod is the ineligibility window after a refused resize, set by the
+	// manager's --backoff-period flag. Zero means DefaultBackoffPeriod.
 	BackoffPeriod time.Duration
 	// VPAs lists the VerticalPodAutoscalers that can disqualify a pod (§6.3). A nil
 	// Poller sees none.
@@ -737,7 +738,7 @@ func (r *NodeReconciler) backoffPeriod() time.Duration {
 	if r.BackoffPeriod > 0 {
 		return r.BackoffPeriod
 	}
-	return defaultBackoffPeriod
+	return DefaultBackoffPeriod
 }
 
 func (r *NodeReconciler) clock() time.Time {
