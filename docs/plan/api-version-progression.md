@@ -121,8 +121,9 @@ spec-stable ┘             ▲
 - Both versions served; `kubectl get headroomconfig.<old>` and `.<new>` return
   the same object, round-tripped through conversion (the webhook, or
   `strategy: None` while the schemas are identical) with no data loss.
-- Storage flips to the new version; a migration re-writes stored objects; the
-  retired version drops cleanly from `status.storedVersions`.
+- Storage flips to the new version. In the increment that stops serving a
+  version (v1alpha1 at the v1 step), a migration re-writes stored objects first
+  and the retired version drops cleanly from `status.storedVersions`.
 - envtest covers conversion in both directions; the singleton CEL rule holds on
   every served version.
 - Existing `HeadroomConfig`s survive the `helm upgrade` of the CRD chart
