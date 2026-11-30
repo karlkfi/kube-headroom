@@ -28,6 +28,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 
 	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/controller"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
 	webhookv1 "github.com/karlkfi/kube-headroom/internal/webhook/v1"
@@ -52,6 +53,7 @@ func init() {
 
 	utilruntime.Must(kubeheadroomv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(corev1.AddToScheme(scheme))
+	utilruntime.Must(kubeheadroomv1beta1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 

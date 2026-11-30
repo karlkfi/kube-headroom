@@ -26,4 +26,12 @@ resources:
   webhooks:
     defaulting: true
     webhookVersion: v1
+- api:
+    crdVersion: v1
+    namespaced: true
+  domain: dev
+  group: kube-headroom
+  kind: HeadroomConfig
+  path: github.com/karlkfi/kube-headroom/api/v1beta1
+  version: v1beta1
 version: "3"
