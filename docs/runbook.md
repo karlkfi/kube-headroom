@@ -75,6 +75,9 @@ properties; the ResourceQuota one is the sharp edge.
   namespace; without it the script warns that it skipped the check. The default 128Mi limit held 20,000 VPAs
   and 3,000 small pending pods on kind, but peaked as high as 122MiB, so raise
   `resources.limits.memory` before a cluster reaches those counts.
+  That reading predates the pod cache transform. Since it, each cached pod costs about
+  7 KB of heap, so budget roughly 7 MiB per 1,000 pods on top of the baseline
+  ([design](design.md), *Controller memory/CPU*).
 - **Containers without a CPU request are never capped.** Headroom manages a pod
   whose *total* request is positive, and caps only the containers that carry a
   request. A request-less sidecar in a managed pod runs unbounded. Decide whether

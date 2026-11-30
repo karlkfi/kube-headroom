@@ -364,7 +364,7 @@ It also removes the "must pre-declare a CPU limit" eligibility requirement, guar
 
 **Kubelet cost:** a CPU-only, `NotRequired` resize is a CRI `UpdateContainerResources` → one cgroup write. Cheap; PLEG improvements since 1.33 made resize acknowledgment fast.
 
-**Controller memory/CPU:** pod informer over all pods (or label-selected namespaces via cache filters — do this: `cache.Options.ByObject` with namespace selectors keeps memory proportional to managed namespaces, though slack computation needs *all* pods per node, so the node-slack path needs an unfiltered lightweight metadata-only informer on pods — use `metadata.name/namespace/nodeName/phase` + a PartialObjectMetadata transform won't carry requests… **implementation note:** requests are needed for all pods, so run one full pod informer but strip unneeded fields with a cache transform function to cut memory ~80%).
+**Controller memory/CPU:** one pod informer over all pods, since slack needs every pod's booking on a node, not only managed ones. A namespace filter or a metadata-only informer would drop the requests the slack math reads. A cache transform (`StripPod`, §9.4) drops what nothing reads instead: managed fields, the `last-applied-configuration` annotation, volumes, scheduling constraints, and each container's command, env, mounts, ports, probes and security context. Measured on kind 1.35 with 3,009 pods (2,910 scheduling-gated and 90 running, each with two containers carrying env, probes, mounts and affinity, plus 9 system pods), the pod cache's post-GC heap fell from 23.2 KB to 7.3 KB per pod (69.7 MB to 21.9 MB, −69%), and the running manager's resident memory from 214 MB to 105 MB. Unstripped, that manager is already past the chart's 128Mi default limit. Each cached pod still costs about 7 KB, so raise the limit with the cluster's pod count.
 
 **Latency of adaptation:** debounce (2s) + patch + kubelet actuation ≈ limits track scheduling within a few seconds. During the gap a new pod runs briefly under neighbors' stale-generous ceilings — CFS weights still guarantee it its proportional share, so the gap is benign.
 
@@ -500,7 +500,7 @@ Spec fields: `policy: Proportional` (enum for future), `minBurstFloor`, `maxMult
 
 1. Patch via the **resize subresource** with SSA and fieldManager `headroom`; never touch requests, never touch memory, never touch any field but `resources.limits.cpu` of eligible containers, under `spec.containers[*]` or, for a native sidecar, `spec.initContainers[*]`.
 2. Set nothing if the container's `resizePolicy` for CPU is `RestartContainer` — treat as ineligible (a limit change must never restart a workload).
-3. Informer cache transform to strip pod fields (keep metadata, nodeName, phase, QoS, container resources, resizePolicy, ownerRefs).
+3. Informer cache transform to strip pod fields. It names the fields to drop, not the fields to keep: `PodBookedCPUMilli` reads overhead, pod-level resources, init containers and the container and pod resize status through `resourcehelper.PodRequests`, and a keep list missing any of them moves the booking with no error.
 4. All timing knobs jittered.
 5. RBAC: get/list/watch pods+nodes+namespaces+limitranges; list VPAs; patch on `pods/resize` (the CPU limit) **and** patch on `pods` (metadata only, for the `kube-headroom.dev/status` annotation of §8.1); events create. Nothing else — notably no pod `update`/`delete`, and the `pods` patch never touches any field but the status annotation.
 

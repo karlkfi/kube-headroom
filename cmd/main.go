@@ -18,6 +18,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/util/flowcontrol"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/cache"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
@@ -183,6 +184,10 @@ func main() {
 		// does no post-stop cleanup — mgr.Start is the last call in main() with no
 		// deferred teardown — so the precondition holds (Q38).
 		LeaderElectionReleaseOnCancel: true,
+		// The pod cache holds every pod in the cluster, so drop what nothing reads (§9.4.3).
+		Cache: cache.Options{ByObject: map[client.Object]cache.ByObject{
+			&corev1.Pod{}: {Transform: controller.StripPod},
+		}},
 	})
 	if err != nil {
 		setupLog.Error(err, "Failed to start manager")
