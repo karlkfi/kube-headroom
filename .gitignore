@@ -10,7 +10,8 @@
 *.test
 *.out
 cover.out
-coverage.*
+# Root only: vendor/ ships its own coverage.* sources.
+/coverage.*
 
 # Editor / OS
 .DS_Store

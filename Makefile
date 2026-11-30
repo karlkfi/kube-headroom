@@ -90,6 +90,13 @@ verify-vendor: vendor ## Fail if go.mod/go.sum or vendor/ are out of date.
 		echo "ERROR: vendored dependencies are out of date. Run 'make vendor' and commit the result."; \
 		exit 1; \
 	}
+	@# git diff sees tracked files only; --others without --exclude-standard lists ignored files too.
+	@others="$$(git ls-files --others -- vendor)"; \
+	if [ -n "$$others" ]; then \
+		echo "$$others"; \
+		echo "ERROR: the files above are under vendor/ but not in git. Add them ('git add -f' if ignored)."; \
+		exit 1; \
+	fi
 
 .PHONY: verify-generate
 verify-generate: manifests generate ## Fail if generated manifests/code are out of date.
