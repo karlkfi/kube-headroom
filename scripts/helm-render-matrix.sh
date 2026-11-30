@@ -54,6 +54,33 @@ render "metrics cert-manager TLS" --set metrics.certManagerTLS=true
 # normal resource, against that already-registered CRD.
 render "headroomConfig on (CRD pre-installed)" --set headroomConfig.create=true
 
+render "prometheusRule on (API present)" --set prometheusRule.enable=true \
+  --api-versions monitoring.coreos.com/v1/PrometheusRule
+
+# prometheus_rules "<label>" <count> [--set ...] — the PrometheusRule renders only
+# when enabled and the cluster serves monitoring.coreos.com/v1 PrometheusRule.
+prometheus_rules() {
+  local label="$1" want="$2" rendered got
+  shift 2
+  printf '  PrometheusRule count (%s): %s\n' "$want" "$label"
+  if ! rendered="$("$HELM" template "$OPERATOR_RELEASE" "$OPERATOR_CHART" -n "$HELM_NAMESPACE" "$@")"; then
+    echo "  FAILED: $label did not render" >&2
+    FAIL=1
+    return
+  fi
+  got="$(grep -c '^kind: PrometheusRule$' <<<"$rendered" || true)"
+  if [ "$got" != "$want" ]; then
+    echo "  FAILED: $label rendered $got PrometheusRule, want $want" >&2
+    FAIL=1
+  fi
+}
+
+prometheus_rules "defaults" 0
+prometheus_rules "defaults, API present" 0 --api-versions monitoring.coreos.com/v1/PrometheusRule
+prometheus_rules "enabled, API absent" 0 --set prometheusRule.enable=true
+prometheus_rules "enabled, API present" 1 --set prometheusRule.enable=true \
+  --api-versions monitoring.coreos.com/v1/PrometheusRule
+
 # Negative case: cert-manager off + webhook on with NO BYO cert must FAIL to
 # render — the guard (kube-headroom.webhookCertSecretName) that stops the chart
 # from shipping a Deployment that can never start.

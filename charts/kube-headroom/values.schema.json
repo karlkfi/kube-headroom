@@ -179,6 +179,25 @@
         }
       }
     },
+    "prometheusRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enable": {
+          "type": "boolean"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "reconcileP99Seconds": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      }
+    },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,

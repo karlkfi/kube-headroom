@@ -1,0 +1,174 @@
+# promtool unit tests for the operator chart's PrometheusRule. Run with
+# `make prometheus-rules-test`, which renders the chart's rules into
+# headroom-alerts.yaml beside a copy of this file. Every alert has a series
+# that must fire and at least one that must not.
+rule_files:
+  - headroom-alerts.yaml
+
+evaluation_interval: 1m
+
+tests:
+  # HeadroomResizesDeferred: only a node deferred for a full 15m fires. A node
+  # that recovered, and one whose series is newer than 15m, do not.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_node_resizes_deferred{node="stuck"}'
+        values: '1x30'
+      - series: 'headroom_node_resizes_deferred{node="idle"}'
+        values: '0x30'
+      - series: 'headroom_node_resizes_deferred{node="recovered"}'
+        values: '2x9 0x20'
+      - series: 'headroom_node_resizes_deferred{node="fresh"}'
+        values: '_x10 1x19'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: HeadroomResizesDeferred
+        exp_alerts: []
+      - eval_time: 20m
+        alertname: HeadroomResizesDeferred
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              node: stuck
+            exp_annotations:
+              summary: Node stuck has deferred CPU-limit resizes for 15m; its kubelet is not converging.
+              runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+
+  # HeadroomVPAListFailing: forbidden on both replicas is one alert per state.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_vpa_api_state{state="served",pod="a"}'
+        values: '0x30'
+      - series: 'headroom_vpa_api_state{state="forbidden",pod="a"}'
+        values: '1x30'
+      - series: 'headroom_vpa_api_state{state="served",pod="b"}'
+        values: '0x30'
+      - series: 'headroom_vpa_api_state{state="forbidden",pod="b"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HeadroomVPAListFailing
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              state: forbidden
+            exp_annotations:
+              summary: Listing VerticalPodAutoscalers has been forbidden for 15m.
+              runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+
+  # HeadroomVPAListFailing must not fire on served, on absent (no VPA CRD), or
+  # on a failing list that recovered inside 15m.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_vpa_api_state{state="served",pod="a"}'
+        values: '0x9 1x20'
+      - series: 'headroom_vpa_api_state{state="failing",pod="a"}'
+        values: '1x9 0x20'
+      - series: 'headroom_vpa_api_state{state="absent",pod="b"}'
+        values: '1x30'
+      - series: 'headroom_vpa_api_state{state="forbidden",pod="b"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: HeadroomVPAListFailing
+        exp_alerts: []
+
+  # HeadroomResizeQuotaDenied: one quota denial fires at once and clears 15m
+  # later. Other refusals and applied resizes do not fire it.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_resizes_total{result="quota-denied"}'
+        values: '0x10 1x20'
+      - series: 'headroom_resizes_total{result="forbidden"}'
+        values: '0+5x30'
+      - series: 'headroom_resizes_total{result="applied"}'
+        values: '0+10x30'
+    alert_rule_test:
+      - eval_time: 9m
+        alertname: HeadroomResizeQuotaDenied
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: HeadroomResizeQuotaDenied
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: A ResourceQuota denied a CPU-limit resize in the last 15m.
+              runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+      - eval_time: 30m
+        alertname: HeadroomResizeQuotaDenied
+        exp_alerts: []
+
+  # HeadroomResizeQuotaDenied must not read a counter reset (a manager restart
+  # that keeps the same labels) as a denial.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_resizes_total{result="quota-denied"}'
+        values: '3x10 0x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HeadroomResizeQuotaDenied
+        exp_alerts: []
+
+  # HeadroomReconcileSlow: 10% of reconciles between 1s and 2.5s puts p99 near
+  # 2.35s, held for 20m.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="0.5"}'
+        values: '0+500x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="1"}'
+        values: '0+900x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="2.5"}'
+        values: '0+1000x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="+Inf"}'
+        values: '0+1000x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadroomReconcileSlow
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+            exp_annotations:
+              summary: Node reconcile p99 latency has been above 1s for 15m.
+              runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+
+  # HeadroomReconcileSlow must not fire on p99 just under 1s (0.5% of
+  # reconciles above it), on a 5m spike, or with no reconciles at all.
+  - interval: 1m
+    input_series:
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="0.5"}'
+        values: '0+500x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="1"}'
+        values: '0+995x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="2.5"}'
+        values: '0+1000x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="+Inf"}'
+        values: '0+1000x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadroomReconcileSlow
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="0.5"}'
+        values: '0+500x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="1"}'
+        values: '0+900x5 5495+995x24'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="2.5"}'
+        values: '0+1000x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="+Inf"}'
+        values: '0+1000x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadroomReconcileSlow
+        exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="1"}'
+        values: '0x30'
+      - series: 'headroom_reconcile_duration_seconds_bucket{le="+Inf"}'
+        values: '0x30'
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HeadroomReconcileSlow
+        exp_alerts: []

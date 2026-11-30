@@ -1,0 +1,53 @@
+{{- if and .Values.prometheusRule.enable (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule") }}
+{{/*
+The alerts docs/runbook.md lists under "Alerts worth having". Rendered only when
+the cluster serves the Prometheus-Operator PrometheusRule kind, so enabling it on
+a cluster without those CRDs installs nothing rather than failing. The runbook's
+copy is checked against this file by scripts/test-prometheus-rules.sh.
+*/}}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "kube-headroom.fullname" . }}-alerts
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "kube-headroom.labels" . | nindent 4 }}
+    {{- with .Values.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: kube-headroom
+      rules:
+        - alert: HeadroomResizesDeferred
+          expr: max by (node) (headroom_node_resizes_deferred) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: {{`Node {{ $labels.node }} has deferred CPU-limit resizes for 15m; its kubelet is not converging.`}}
+            runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+        - alert: HeadroomVPAListFailing
+          expr: max by (state) (headroom_vpa_api_state{state=~"failing|forbidden"}) > 0
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: {{`Listing VerticalPodAutoscalers has been {{ $labels.state }} for 15m.`}}
+            runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+        - alert: HeadroomResizeQuotaDenied
+          expr: sum(increase(headroom_resizes_total{result="quota-denied"}[15m])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: A ResourceQuota denied a CPU-limit resize in the last 15m.
+            runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+        - alert: HeadroomReconcileSlow
+          expr: histogram_quantile(0.99, sum by (le) (rate(headroom_reconcile_duration_seconds_bucket[5m]))) > {{ .Values.prometheusRule.reconcileP99Seconds }}
+          for: 15m
+          labels:
+            severity: warning
+          annotations:
+            summary: {{ printf "Node reconcile p99 latency has been above %vs for 15m." .Values.prometheusRule.reconcileP99Seconds }}
+            runbook_url: https://kube-headroom.dev/docs/runbook#alerts
+{{- end }}

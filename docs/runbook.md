@@ -359,12 +359,50 @@ Prometheus series (design §8.1):
 The Grafana dashboard (`dashboards/headroom.json`) overlays
 `headroom_pod_limit_cores` on `container_cpu_cfs_throttled_periods_total`.
 
-**Alerts worth having:** `min_over_time(headroom_node_resizes_deferred[15m]) > 0`
-(a node's kubelet is not converging),
-`min_over_time(headroom_vpa_api_state{state=~"failing|forbidden"}[15m]) > 0` (VPAs
-cannot be listed), any `result="quota-denied"` (a namespace
-violates the quota preflight), and `headroom_reconcile_duration_seconds` p99
-climbing (cache or API pressure).
+<a id="alerts"></a>
+**Alerts worth having:**
+
+- `HeadroomResizesDeferred` — a node's kubelet has deferred a resize for 15m
+  and is not converging.
+- `HeadroomVPAListFailing` — VPAs could not be listed for 15m (`failing` or
+  `forbidden`).
+- `HeadroomResizeQuotaDenied` — a ResourceQuota denied a resize in the last
+  15m, so a namespace violates the quota preflight.
+- `HeadroomReconcileSlow` — node-reconcile p99 stayed above 1s for 15m (cache
+  or API pressure).
+
+The operator chart ships these as a PrometheusRule: set
+`prometheusRule.enable=true`, and add the label your Prometheus `ruleSelector`
+matches under `prometheusRule.labels`. It renders only where the cluster serves
+`monitoring.coreos.com/v1` PrometheusRule. `prometheusRule.reconcileP99Seconds`
+moves the 1s threshold. Without the Prometheus Operator, load the same rules
+into Prometheus directly:
+
+<!-- alert-rules: checked against charts/kube-headroom/templates/prometheusrule.yaml -->
+```yaml
+groups:
+  - name: kube-headroom
+    rules:
+      - alert: HeadroomResizesDeferred
+        expr: max by (node) (headroom_node_resizes_deferred) > 0
+        for: 15m
+        labels:
+          severity: warning
+      - alert: HeadroomVPAListFailing
+        expr: max by (state) (headroom_vpa_api_state{state=~"failing|forbidden"}) > 0
+        for: 15m
+        labels:
+          severity: warning
+      - alert: HeadroomResizeQuotaDenied
+        expr: sum(increase(headroom_resizes_total{result="quota-denied"}[15m])) > 0
+        labels:
+          severity: warning
+      - alert: HeadroomReconcileSlow
+        expr: histogram_quantile(0.99, sum by (le) (rate(headroom_reconcile_duration_seconds_bucket[5m]))) > 1
+        for: 15m
+        labels:
+          severity: warning
+```
 
 ---
 

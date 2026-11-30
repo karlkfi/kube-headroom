@@ -36,6 +36,7 @@ jobs:
       shell: ${{ steps.filter.outputs.shell }}
       docs: ${{ steps.filter.outputs.docs }}
       workflows: ${{ steps.filter.outputs.workflows }}
+      alerts: ${{ steps.filter.outputs.alerts }}
     steps:
       - name: Clone the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -68,6 +69,14 @@ jobs:
               - 'docs/**'
               - 'scripts/check-doc-links.py'
               - 'scripts/lint-plan-hygiene.sh'
+              - '.github/workflows/checks.yml'
+            alerts:
+              - 'charts/kube-headroom/**'
+              - 'docs/runbook.md'
+              - 'test/alerts/**'
+              - 'tools/promtool/**'
+              - 'scripts/test-prometheus-rules.sh'
+              - 'Makefile'
               - '.github/workflows/checks.yml'
             workflows:
               - '.github/workflows/**'
@@ -194,3 +203,27 @@ jobs:
           persist-credentials: false
       - name: Check plan docs are referenced or archived
         run: make plan-hygiene
+
+  # Runs here rather than in the Helm workflow, which ignores docs/**: the
+  # runbook's copy of the rules is half of what this checks.
+  alert-rules:
+    name: Alert rules
+    needs: [changes]
+    if: needs.changes.outputs.alerts == 'true' || github.event_name == 'push'
+    permissions:
+      contents: read
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Setup Go
+        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: |
+            tools/go.sum
+            tools/promtool/go.sum
+      - name: Unit-test the PrometheusRule and check the runbook matches
+        run: make prometheus-rules-test

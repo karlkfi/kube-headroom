@@ -112,6 +112,19 @@ metrics:
 prometheus:
   enable: false
 
+# PrometheusRule carrying the runbook's recommended alerts. Renders only when
+# enabled and the cluster serves monitoring.coreos.com/v1 PrometheusRule; with
+# `helm template`, pass --api-versions monitoring.coreos.com/v1/PrometheusRule.
+prometheusRule:
+  enable: false
+  # Extra labels on the PrometheusRule, such as the label your Prometheus
+  # ruleSelector matches (kube-prometheus-stack: release: <its release name>).
+  labels: {}
+  # HeadroomReconcileSlow fires when node-reconcile p99 stays above this many
+  # seconds for 15m. Keep it on a bucket boundary (0.5, 1, 2.5, 5) so the
+  # quantile is exact rather than interpolated.
+  reconcileP99Seconds: 1
+
 # NetworkPolicies protecting the metrics (:8443) and webhook (:9443) ports.
 networkPolicy:
   enable: true
