@@ -36,20 +36,17 @@ func nextNode() string {
 
 // makeNode creates a node advertising the given allocatable CPU (cores).
 func makeNode(name string, cores int64) {
-	node := &corev1.Node{Name: name}
-	Expect(k8sClient.Create(ctx, node)).To(Succeed())
-	// Allocatable lives in status, which is dropped on create; set it explicitly.
-	node.Status.Allocatable = corev1.ResourceList{corev1.ResourceCPU: *resource.NewQuantity(cores, resource.DecimalSI)}
-	Expect(k8sClient.Status().Update(ctx, node)).To(Succeed())
+	createNode(&corev1.Node{Name: name, Status: corev1.NodeStatus{
+		Allocatable: corev1.ResourceList{corev1.ResourceCPU: *resource.NewQuantity(cores, resource.DecimalSI)},
+	}})
 }
 
 // makeWindowsNode creates a Windows node (in-place resize unsupported, §8.4).
 func makeWindowsNode(name string, cores int64) {
-	node := &corev1.Node{Name: name}
-	Expect(k8sClient.Create(ctx, node)).To(Succeed())
-	node.Status.Allocatable = corev1.ResourceList{corev1.ResourceCPU: *resource.NewQuantity(cores, resource.DecimalSI)}
-	node.Status.NodeInfo.OperatingSystem = osWindows
-	Expect(k8sClient.Status().Update(ctx, node)).To(Succeed())
+	createNode(&corev1.Node{Name: name, Status: corev1.NodeStatus{
+		Allocatable: corev1.ResourceList{corev1.ResourceCPU: *resource.NewQuantity(cores, resource.DecimalSI)},
+		NodeInfo:    corev1.NodeSystemInfo{OperatingSystem: osWindows},
+	}})
 }
 
 // makeManagedNamespace ensures the nsA namespace exists, opted in via the
