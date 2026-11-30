@@ -410,6 +410,9 @@ html.fx .horizon .halo { display: none; }
   text-overflow: ellipsis;
 }
 .bar .tag b { color: var(--body); font-weight: 400; }
+/* main.js picks the layout by measuring; "vertical" is the narrowest */
+.chart[data-labels="vertical"] { gap: 3px; }
+.chart[data-labels="vertical"] .tag { writing-mode: vertical-rl; line-height: 12px; align-self: center; }
 
 .widget-controls {
   margin-top: 20px;
