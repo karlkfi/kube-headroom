@@ -121,8 +121,8 @@ prometheusRule:
   # ruleSelector matches (kube-prometheus-stack: release: <its release name>).
   labels: {}
   # HeadroomReconcileSlow fires when node-reconcile p99 stays above this many
-  # seconds for 15m. Keep it on a bucket boundary (0.5, 1, 2.5, 5) so the
-  # quantile is exact rather than interpolated.
+  # seconds for 15m. Keep it on a bucket boundary (0.5, 1, 2.5, 5), where
+  # `> threshold` means exactly "more than 1% of reconciles took longer".
   reconcileP99Seconds: 1
 
 # NetworkPolicies protecting the metrics (:8443) and webhook (:9443) ports.
