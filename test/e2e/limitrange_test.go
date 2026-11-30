@@ -1,5 +1,4 @@
 //go:build e2e
-// +build e2e
 
 package e2e
 
@@ -201,7 +200,8 @@ func applyManifest(manifest string) {
 func awaitAdmissionRefusal(ns, wording string) {
 	Eventually(func() string {
 		out, _ := kubectl("run", "probe", "-n", ns, "--dry-run=server", "--image", pauseImage, "--restart=Never",
-			`--overrides={"spec":{"containers":[{"name":"probe","image":"`+pauseImage+`","resources":{"requests":{"cpu":"1m"},"limits":{"cpu":"100"}}}]}}`)
+			`--overrides={"spec":{"containers":[{"name":"probe","image":"`+pauseImage+`",`+
+				`"resources":{"requests":{"cpu":"1m"},"limits":{"cpu":"100"}}}]}}`)
 		return out
 	}).WithTimeout(time.Minute).WithPolling(time.Second).Should(ContainSubstring(wording))
 }
@@ -236,6 +236,13 @@ func leaderPod() string {
 	return pod
 }
 
+// metricsCurl is a shell command fetching a manager pod's /metrics with the
+// calling pod's own token, so the token stays out of the logged command.
+func metricsCurl(podIP string) string {
+	return `curl -sS -k -H "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" ` +
+		"https://" + strings.TrimSpace(podIP) + ":8443/metrics"
+}
+
 var scrapeSeq int
 
 // resizeResultCount scrapes headroom_resizes_total for one result from the leader's
@@ -252,11 +259,12 @@ func resizeResultCount(result string) float64 {
 	_, err = kubectl("run", pod, "--restart=Never", "--namespace", namespace, "--image="+curlImage,
 		"--overrides", fmt.Sprintf(`{"spec":{"serviceAccountName":%q,"containers":[{
 			"name":"curl","image":%q,"command":["/bin/sh","-c"],
-			"args":["for i in $(seq 1 30); do curl -sS -k -H \"Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)\" https://%s:8443/metrics && exit 0 || sleep 2; done; exit 1"],
+			"args":[%q],
 			"securityContext":{"readOnlyRootFilesystem":true,"allowPrivilegeEscalation":false,
 				"capabilities":{"drop":["ALL"]},"runAsNonRoot":true,"runAsUser":1000,
 				"seccompProfile":{"type":"RuntimeDefault"}}}]}}`,
-			serviceAccountName, curlImage, strings.TrimSpace(leaderIP)))
+			serviceAccountName, curlImage,
+			"for i in $(seq 1 30); do "+metricsCurl(leaderIP)+" && exit 0 || sleep 2; done; exit 1"))
 	Expect(err).NotTo(HaveOccurred())
 	defer func() {
 		_, _ = kubectl("delete", "pod", pod, "-n", namespace, "--ignore-not-found", "--wait=false")
