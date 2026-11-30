@@ -254,7 +254,15 @@ run: manifests generate fmt vet ## Run a controller from your host.
 # More info: https://docs.docker.com/develop/develop-images/build_enhancements/
 .PHONY: docker-build
 docker-build: ## Build docker image with the manager.
-	$(CONTAINER_TOOL) build -t ${IMG} .
+	$(CONTAINER_TOOL) build $(DOCKER_BUILD_FLAGS) -t ${IMG} .
+
+# Compile on the host, where a Go build cache survives, into the layout of the
+# Dockerfile's builder stage. `make docker-build DOCKER_BUILD_FLAGS='--build-context
+# builder=bin/prebuilt'` then replaces that stage with this directory. For e2e;
+# keep the compile line in step with the Dockerfile's.
+.PHONY: prebuilt-manager
+prebuilt-manager: ## Build the manager binary for a prebuilt docker-build.
+	CGO_ENABLED=0 GOOS=linux go build -mod=vendor -o bin/prebuilt/workspace/manager cmd/main.go
 
 .PHONY: docker-push
 docker-push: ## Push docker image with the manager.
