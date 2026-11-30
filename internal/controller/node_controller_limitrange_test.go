@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/eligibility"
 )
 
@@ -43,19 +43,19 @@ var _ = Describe("NodeReconciler and namespace LimitRanges (§8.3)", func() {
 	BeforeEach(func() {
 		rec = events.NewFakeRecorder(64)
 		r = &NodeReconciler{Client: k8sClient, Scheme: k8sClient.Scheme(), Recorder: rec}
-		applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+		applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 			spec.Quantum = resource.MustParse("10m")
 		})
 		nsSeq++
 		ns = fmt.Sprintf("limitrange-%d", nsSeq)
 		Expect(k8sClient.Create(ctx, &corev1.Namespace{
 			Name:   ns,
-			Labels: map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged},
+			Labels: map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged},
 		})).To(Succeed())
 	})
 
 	AfterEach(func() {
-		_ = k8sClient.Delete(ctx, &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName})
+		_ = k8sClient.Delete(ctx, &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName})
 	})
 
 	// awaitRefusal waits for the apiserver's admission informers to see a policy

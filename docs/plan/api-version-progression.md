@@ -54,7 +54,17 @@ kubebuilder multi-version workflow:
 
 ### What ships
 `v1beta1` added as served + storage, `v1alpha1` kept served-but-deprecated for a
-window, a conversion webhook (assume the shapes diverge), and conversion tests.
+window, and tests that an object stored as v1alpha1 survives the CRD upgrade.
+
+**Shipped (Q22).** The two versions carry identical schemas, so the CRD keeps
+`strategy: None` and there is no conversion webhook: by step 3's own rule the
+webhook is for shapes that differ, and these do not. `test/upgrade` holds them
+identical, and adding a field to only one version fails it. The first change
+that makes the shapes diverge has to bring the webhook with it. Storage moved to
+v1beta1 in the same change rather than a later one, so every write from then on
+is stored at the version the next step keeps. v1alpha1 stays served and is
+dropped at the v1 step, after the storage-version migration in step 5, because
+objects written before the upgrade stay encoded as v1alpha1 until then.
 
 ### Blockers (all must clear before promoting)
 - **B1 — Spec stability.** The field set must stop churning. Open items still
@@ -109,8 +119,8 @@ spec-stable ┘             ▲
 ## Acceptance criteria (per increment)
 
 - Both versions served; `kubectl get headroomconfig.<old>` and `.<new>` return
-  the same object, round-tripped through the conversion webhook with no data
-  loss.
+  the same object, round-tripped through conversion (the webhook, or
+  `strategy: None` while the schemas are identical) with no data loss.
 - Storage flips to the new version; a migration re-writes stored objects; the
   retired version drops cleanly from `status.storedVersions`.
 - envtest covers conversion in both directions; the singleton CEL rule holds on
@@ -122,7 +132,7 @@ spec-stable ┘             ▲
 
 ## Out of scope / open
 
-- Exact release count for the beta soak (C1) and whether v1alpha1 is dropped at
-  the v1beta1 or the v1 step — decide when B1 evidence is in hand.
+- Exact release count for the beta soak (C1). Q22 settled the other half:
+  v1alpha1 is dropped at the v1 step, not the v1beta1 one.
 - Whether v1beta1 → v1 needs a conversion webhook at all (it won't, if the
   shapes are identical by then — the whole point of a well-soaked beta).

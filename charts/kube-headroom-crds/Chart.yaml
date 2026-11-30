@@ -9,10 +9,10 @@ description: |
 type: application
 # Chart version moves when the packaged schema changes; consumers pin this.
 version: 0.1.0
-# appVersion tracks the served API maturity. Q21 ships v1alpha1 only; a future
-# v1beta1 bump is an upgrade of THIS chart (see docs/plan/api-version-progression.md),
-# never a new chart.
-appVersion: v1alpha1
+# appVersion tracks the stored API version: v1beta1, with v1alpha1 still served
+# but deprecated. Each promotion is an upgrade of THIS chart, never a new chart
+# (see docs/plan/api-version-progression.md).
+appVersion: v1beta1
 home: https://github.com/karlkfi/kube-headroom
 sources:
   - https://github.com/karlkfi/kube-headroom

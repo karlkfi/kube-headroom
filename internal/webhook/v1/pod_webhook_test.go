@@ -13,7 +13,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
 )
 
@@ -31,19 +31,19 @@ func ptr[T any](v T) *T { return &v }
 func newDefaulter(objs ...client.Object) *PodCustomDefaulter {
 	scheme := runtime.NewScheme()
 	utilruntime.Must(corev1.AddToScheme(scheme))
-	utilruntime.Must(kubeheadroomv1alpha1.AddToScheme(scheme))
+	utilruntime.Must(kubeheadroomv1beta1.AddToScheme(scheme))
 	c := fake.NewClientBuilder().WithScheme(scheme).WithObjects(objs...).Build()
 	return &PodCustomDefaulter{Reader: c}
 }
 
 // config returns a HeadroomConfig with seeding on (dryRun off, enabled, 2×, 10m
 // quantum); mutate tweaks the spec for a specific case.
-func config(mutate func(*kubeheadroomv1alpha1.HeadroomConfigSpec)) *kubeheadroomv1alpha1.HeadroomConfig {
-	spec := kubeheadroomv1alpha1.HeadroomConfigSpec{
+func config(mutate func(*kubeheadroomv1beta1.HeadroomConfigSpec)) *kubeheadroomv1beta1.HeadroomConfig {
+	spec := kubeheadroomv1beta1.HeadroomConfigSpec{
 		DryRun:             ptr(false),
 		Quantum:            resource.MustParse("10m"),
 		ExcludedNamespaces: []string{"kube-system"},
-		Webhook: kubeheadroomv1alpha1.Webhook{
+		Webhook: kubeheadroomv1beta1.Webhook{
 			Enabled:           ptr(true),
 			InitialMultiplier: resource.MustParse("2"),
 		},
@@ -51,8 +51,8 @@ func config(mutate func(*kubeheadroomv1alpha1.HeadroomConfigSpec)) *kubeheadroom
 	if mutate != nil {
 		mutate(&spec)
 	}
-	return &kubeheadroomv1alpha1.HeadroomConfig{
-		Name: kubeheadroomv1alpha1.SingletonName,
+	return &kubeheadroomv1beta1.HeadroomConfig{
+		Name: kubeheadroomv1beta1.SingletonName,
 		Spec: spec,
 	}
 }
@@ -60,7 +60,7 @@ func config(mutate func(*kubeheadroomv1alpha1.HeadroomConfigSpec)) *kubeheadroom
 func managedNS() *corev1.Namespace {
 	return &corev1.Namespace{
 		Name:   nsA,
-		Labels: map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged}}
+		Labels: map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged}}
 }
 
 // container builds a container with an optional CPU request/limit (0 = unset).
@@ -123,17 +123,17 @@ func TestDefaultSuppressed(t *testing.T) {
 	}{
 		{
 			name: "dry-run seeds nothing",
-			objs: []client.Object{config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) { s.DryRun = ptr(true) }), managedNS()},
+			objs: []client.Object{config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) { s.DryRun = ptr(true) }), managedNS()},
 			pod:  pod(container(cApp, 100, 0)),
 		},
 		{
 			name: "webhook disabled seeds nothing",
-			objs: []client.Object{config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) { s.Webhook.Enabled = ptr(false) }), managedNS()},
+			objs: []client.Object{config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) { s.Webhook.Enabled = ptr(false) }), managedNS()},
 			pod:  pod(container(cApp, 100, 0)),
 		},
 		{
 			name: "multiplier <=1 seeds nothing",
-			objs: []client.Object{config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+			objs: []client.Object{config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
 				s.Webhook.InitialMultiplier = resource.MustParse("1")
 			}), managedNS()},
 			pod: pod(container(cApp, 100, 0)),
@@ -168,7 +168,7 @@ func TestDefaultSuppressed(t *testing.T) {
 		},
 		{
 			name: "namespace explicitly excluded even if labeled",
-			objs: []client.Object{config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) { s.ExcludedNamespaces = []string{nsA} }), managedNS()},
+			objs: []client.Object{config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) { s.ExcludedNamespaces = []string{nsA} }), managedNS()},
 			pod:  pod(container(cApp, 100, 0)),
 		},
 		{
@@ -176,14 +176,14 @@ func TestDefaultSuppressed(t *testing.T) {
 			objs: []client.Object{config(nil), managedNS()},
 			pod: func() *corev1.Pod {
 				p := pod(container(cApp, 100, 0))
-				p.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+				p.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 				return p
 			}(),
 		},
 		{
 			name: "owner excluded",
-			objs: []client.Object{config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
-				s.ExcludedOwners = []kubeheadroomv1alpha1.ExcludedOwner{{Kind: "DaemonSet", APIGroup: "apps"}}
+			objs: []client.Object{config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
+				s.ExcludedOwners = []kubeheadroomv1beta1.ExcludedOwner{{Kind: "DaemonSet", APIGroup: "apps"}}
 			}), managedNS()},
 			pod: func() *corev1.Pod {
 				p := pod(container(cApp, 100, 0))
@@ -270,7 +270,7 @@ func TestDefaultSeedsSidecarNotPlainInit(t *testing.T) {
 // spec.maxMultiplier, so an oversized InitialMultiplier — even one that bypassed
 // CRD validation — cannot seed an unbounded CPU limit (Q18).
 func TestDefaultClampsToMaxMultiplier(t *testing.T) {
-	d := newDefaulter(config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+	d := newDefaulter(config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
 		s.Webhook.InitialMultiplier = resource.MustParse("1000") // absurd (validation-bypassed)
 		s.MaxMultiplier = resource.MustParse("10")               // policy cap
 	}), managedNS())
@@ -286,7 +286,7 @@ func TestDefaultClampsToMaxMultiplier(t *testing.T) {
 // TestDefaultMaxMultiplierDisabledNoClamp proves maxMultiplier "0" (the disable
 // sentinel) leaves the birth multiplier unclamped.
 func TestDefaultMaxMultiplierDisabledNoClamp(t *testing.T) {
-	d := newDefaulter(config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+	d := newDefaulter(config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
 		s.Webhook.InitialMultiplier = resource.MustParse("5")
 		s.MaxMultiplier = resource.MustParse("0") // cap disabled
 	}), managedNS())
@@ -301,7 +301,7 @@ func TestDefaultMaxMultiplierDisabledNoClamp(t *testing.T) {
 
 func TestDefaultQuantizes(t *testing.T) {
 	// request 105m × 2 = 210m; with a 100m quantum it rounds to 200m.
-	d := newDefaulter(config(func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) { s.Quantum = resource.MustParse("100m") }), managedNS())
+	d := newDefaulter(config(func(s *kubeheadroomv1beta1.HeadroomConfigSpec) { s.Quantum = resource.MustParse("100m") }), managedNS())
 	p := pod(container(cApp, 105, 0))
 	if err := d.Default(context.Background(), p); err != nil {
 		t.Fatalf("Default returned error: %v", err)

@@ -13,7 +13,7 @@ adjectives, delete them. Marketing verbs (*seamless*, *powerful*, *robust*,
 
 ## Be honest about "not yet implemented"
 
-This project is pre-1.0 (API `v1alpha1`) and the docs say so plainly. If a feature
+This project is pre-1.0 (API `v1beta1`) and the docs say so plainly. If a feature
 isn't built, mark it — "not yet implemented," "planned for Q&lt;n&gt;," or a link to the
 backlog row — rather than describing the intended behavior in the present tense.
 A reader must never have to guess whether a doc describes today's code or a
@@ -26,7 +26,7 @@ Every fact has exactly **one** canonical home:
 - Design rationale → the design doc (`design.md`).
 - What/when/priority → [the backlog](../queue/).
 - API contract → the Go source and its doc comments (e.g.
-  [`labels.go`](../../api/v1alpha1/labels.go)).
+  [`labels.go`](../../api/v1beta1/labels.go)).
 - How we work → this `docs/development/` tree.
 
 Everywhere else, **link** to the canonical home; do not copy its content. Copied

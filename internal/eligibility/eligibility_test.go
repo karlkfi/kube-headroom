@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 const (
@@ -69,7 +69,7 @@ func TestEligible(t *testing.T) {
 			name: "opted out via pod label",
 			pod: func() *corev1.Pod {
 				p := burstablePod("opt-out", container(cApp, 100, 0))
-				p.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+				p.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 				return p
 			}(),
 			want: false,
@@ -187,10 +187,10 @@ func TestPodCurrentLimitMilli(t *testing.T) {
 func TestNamespaceManaged(t *testing.T) {
 	managedNS := &corev1.Namespace{
 		Name:   nsA,
-		Labels: map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged}}
+		Labels: map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged}}
 	plainNS := &corev1.Namespace{Name: "team-b"}
 
-	defaultSpec := kubeheadroomv1alpha1.HeadroomConfigSpec{ExcludedNamespaces: []string{"kube-system"}}
+	defaultSpec := kubeheadroomv1beta1.HeadroomConfigSpec{ExcludedNamespaces: []string{"kube-system"}}
 	if !NamespaceManaged(managedNS, &defaultSpec) {
 		t.Error("labeled namespace should be managed under default selector")
 	}
@@ -199,13 +199,13 @@ func TestNamespaceManaged(t *testing.T) {
 	}
 
 	// Excluded namespace is never managed even when labeled.
-	excludedSpec := kubeheadroomv1alpha1.HeadroomConfigSpec{ExcludedNamespaces: []string{nsA}}
+	excludedSpec := kubeheadroomv1beta1.HeadroomConfigSpec{ExcludedNamespaces: []string{nsA}}
 	if NamespaceManaged(managedNS, &excludedSpec) {
 		t.Error("excluded namespace must not be managed")
 	}
 
 	// Explicit selector overrides the default label convention.
-	selSpec := kubeheadroomv1alpha1.HeadroomConfigSpec{
+	selSpec := kubeheadroomv1beta1.HeadroomConfigSpec{
 		NamespaceSelector: &metav1.LabelSelector{MatchLabels: map[string]string{"tier": "prod"}},
 	}
 	prodNS := &corev1.Namespace{Name: "p", Labels: map[string]string{"tier": "prod"}}
@@ -227,7 +227,7 @@ func TestOwnerExcluded(t *testing.T) {
 	tests := []struct {
 		name     string
 		pod      *corev1.Pod
-		excluded []kubeheadroomv1alpha1.ExcludedOwner
+		excluded []kubeheadroomv1beta1.ExcludedOwner
 		want     bool
 	}{
 		{
@@ -238,37 +238,37 @@ func TestOwnerExcluded(t *testing.T) {
 		{
 			name:     "kind-only match",
 			pod:      ownedBy(kindDaemonSet, "apps/v1", "fluentd"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: kindDaemonSet}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: kindDaemonSet}},
 			want:     true,
 		},
 		{
 			name:     "kind matches but apiGroup does not",
 			pod:      ownedBy(kindDaemonSet, "apps/v1", "fluentd"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: kindDaemonSet, APIGroup: "batch"}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: kindDaemonSet, APIGroup: "batch"}},
 			want:     false,
 		},
 		{
 			name:     "kind + apiGroup match",
 			pod:      ownedBy(kindStatefulSet, "apps/v1", "db"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: kindStatefulSet, APIGroup: groupApps}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: kindStatefulSet, APIGroup: groupApps}},
 			want:     true,
 		},
 		{
 			name:     "name narrows the match",
 			pod:      ownedBy(kindStatefulSet, "apps/v1", "db"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: kindStatefulSet, Name: "other"}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: kindStatefulSet, Name: "other"}},
 			want:     false,
 		},
 		{
 			name:     "core-group owner has empty group",
 			pod:      ownedBy("Node", "v1", "node-1"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: "Node", APIGroup: ""}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: "Node", APIGroup: ""}},
 			want:     true,
 		},
 		{
 			name:     "core-group owner does not match a grouped exclusion",
 			pod:      ownedBy("Node", "v1", "node-1"),
-			excluded: []kubeheadroomv1alpha1.ExcludedOwner{{Kind: "Node", APIGroup: "apps"}},
+			excluded: []kubeheadroomv1beta1.ExcludedOwner{{Kind: "Node", APIGroup: "apps"}},
 			want:     false,
 		},
 	}
@@ -296,8 +296,8 @@ func TestNodeManageable(t *testing.T) {
 		Name:   "numa-1",
 		Labels: map[string]string{nodeExcludedLabel: labelTrue}}
 
-	empty := &kubeheadroomv1alpha1.HeadroomConfigSpec{}
-	withSelector := &kubeheadroomv1alpha1.HeadroomConfigSpec{
+	empty := &kubeheadroomv1beta1.HeadroomConfigSpec{}
+	withSelector := &kubeheadroomv1beta1.HeadroomConfigSpec{
 		ExcludedNodeSelector: &metav1.LabelSelector{MatchLabels: map[string]string{nodeExcludedLabel: labelTrue}},
 	}
 
@@ -323,12 +323,12 @@ func TestNodeManageable(t *testing.T) {
 
 func TestUserCapMilli(t *testing.T) {
 	pod := burstablePod("capped", container(cApp, 100, 0))
-	pod.Annotations = map[string]string{kubeheadroomv1alpha1.AnnotationMaxCPU: "2500m"}
+	pod.Annotations = map[string]string{kubeheadroomv1beta1.AnnotationMaxCPU: "2500m"}
 	if got := UserCapMilli(pod); got != 2500 {
 		t.Errorf("UserCapMilli = %d, want 2500", got)
 	}
 	// Unparseable annotation is ignored (0 = no cap).
-	pod.Annotations[kubeheadroomv1alpha1.AnnotationMaxCPU] = "not-a-quantity"
+	pod.Annotations[kubeheadroomv1beta1.AnnotationMaxCPU] = "not-a-quantity"
 	if got := UserCapMilli(pod); got != 0 {
 		t.Errorf("UserCapMilli = %d, want 0 for bad value", got)
 	}

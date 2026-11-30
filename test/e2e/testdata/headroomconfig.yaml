@@ -4,7 +4,7 @@
 # tightened to 1s so a neighbor's effect lands well inside the 5s SLO — the
 # reconciler honors this value on the watch-event enqueue (§6.2), so a shorter
 # period here genuinely speeds up the reaction.
-apiVersion: kube-headroom.dev/v1alpha1
+apiVersion: kube-headroom.dev/v1beta1
 kind: HeadroomConfig
 metadata:
   name: cluster

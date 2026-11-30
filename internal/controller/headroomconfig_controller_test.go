@@ -10,7 +10,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // fakeManagedCounts is a managedCountSource stub so the config reconciler can be
@@ -22,20 +22,20 @@ func (f fakeManagedCounts) ManagedCounts() (int, int) { return f.pods, f.nodes }
 var _ = Describe("HeadroomConfig Controller", func() {
 	Context("When reconciling a resource", func() {
 		// HeadroomConfig is a cluster-scoped singleton; the only valid name is "cluster".
-		const resourceName = kubeheadroomv1alpha1.SingletonName
+		const resourceName = kubeheadroomv1beta1.SingletonName
 
 		ctx := context.Background()
 
 		typeNamespacedName := types.NamespacedName{
 			Name: resourceName,
 		}
-		headroomconfig := &kubeheadroomv1alpha1.HeadroomConfig{}
+		headroomconfig := &kubeheadroomv1beta1.HeadroomConfig{}
 
 		BeforeEach(func() {
 			By("creating the custom resource for the Kind HeadroomConfig")
 			err := k8sClient.Get(ctx, typeNamespacedName, headroomconfig)
 			if err != nil && errors.IsNotFound(err) {
-				resource := &kubeheadroomv1alpha1.HeadroomConfig{
+				resource := &kubeheadroomv1beta1.HeadroomConfig{
 					Name: resourceName,
 					// TODO(user): Specify other spec details if needed.
 				}
@@ -45,7 +45,7 @@ var _ = Describe("HeadroomConfig Controller", func() {
 
 		AfterEach(func() {
 			// TODO(user): Cleanup logic after each test, like removing the resource instance.
-			resource := &kubeheadroomv1alpha1.HeadroomConfig{}
+			resource := &kubeheadroomv1beta1.HeadroomConfig{}
 			err := k8sClient.Get(ctx, typeNamespacedName, resource)
 			Expect(err).NotTo(HaveOccurred())
 
@@ -64,7 +64,7 @@ var _ = Describe("HeadroomConfig Controller", func() {
 			})
 			Expect(err).NotTo(HaveOccurred())
 
-			updated := &kubeheadroomv1alpha1.HeadroomConfig{}
+			updated := &kubeheadroomv1beta1.HeadroomConfig{}
 			Expect(k8sClient.Get(ctx, typeNamespacedName, updated)).To(Succeed())
 			Expect(updated.Status.ObservedGeneration).To(Equal(updated.Generation))
 			Expect(updated.Status.ManagedPods).To(Equal(int32(0)))

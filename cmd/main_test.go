@@ -15,13 +15,13 @@ import (
 	"k8s.io/client-go/rest"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 func TestRateLimitsFrom(t *testing.T) {
 	cases := []struct {
 		name      string
-		hc        *kubeheadroomv1alpha1.HeadroomConfig
+		hc        *kubeheadroomv1beta1.HeadroomConfig
 		wantQPS   float32
 		wantBurst int
 	}{
@@ -33,22 +33,22 @@ func TestRateLimitsFrom(t *testing.T) {
 		},
 		{
 			name:      "unset fields use defaults",
-			hc:        &kubeheadroomv1alpha1.HeadroomConfig{},
+			hc:        &kubeheadroomv1beta1.HeadroomConfig{},
 			wantQPS:   defaultClientQPS,
 			wantBurst: defaultClientBurst,
 		},
 		{
 			name: "explicit values win",
-			hc: &kubeheadroomv1alpha1.HeadroomConfig{Spec: kubeheadroomv1alpha1.HeadroomConfigSpec{
-				RateLimits: kubeheadroomv1alpha1.RateLimits{ClientQPS: 200, ClientBurst: 400},
+			hc: &kubeheadroomv1beta1.HeadroomConfig{Spec: kubeheadroomv1beta1.HeadroomConfigSpec{
+				RateLimits: kubeheadroomv1beta1.RateLimits{ClientQPS: 200, ClientBurst: 400},
 			}},
 			wantQPS:   200,
 			wantBurst: 400,
 		},
 		{
 			name: "one field set, the other defaults",
-			hc: &kubeheadroomv1alpha1.HeadroomConfig{Spec: kubeheadroomv1alpha1.HeadroomConfigSpec{
-				RateLimits: kubeheadroomv1alpha1.RateLimits{ClientQPS: 75},
+			hc: &kubeheadroomv1beta1.HeadroomConfig{Spec: kubeheadroomv1beta1.HeadroomConfigSpec{
+				RateLimits: kubeheadroomv1beta1.RateLimits{ClientQPS: 75},
 			}},
 			wantQPS:   75,
 			wantBurst: defaultClientBurst,

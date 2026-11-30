@@ -24,7 +24,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 const (
@@ -55,10 +55,10 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			Expect(podUpdateRelevant(event.UpdateEvent{ObjectOld: after, ObjectNew: before})).To(Equal(want))
 		},
 		Entry("opt-out label", func(p *corev1.Pod) {
-			p.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+			p.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 		}, true),
 		Entry("max-cpu annotation", func(p *corev1.Pod) {
-			p.Annotations = map[string]string{kubeheadroomv1alpha1.AnnotationMaxCPU: maxCPU300m}
+			p.Annotations = map[string]string{kubeheadroomv1beta1.AnnotationMaxCPU: maxCPU300m}
 		}, true),
 		Entry("owner reference", func(p *corev1.Pod) {
 			p.OwnerReferences = []metav1.OwnerReference{{Kind: "ReplicaSet", Name: "rs"}}
@@ -69,13 +69,13 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			}}
 		}, true),
 		Entry("the controller's own status annotation", func(p *corev1.Pod) {
-			p.Annotations = map[string]string{kubeheadroomv1alpha1.AnnotationStatus: `{"factor":"2.00"}`}
+			p.Annotations = map[string]string{kubeheadroomv1beta1.AnnotationStatus: `{"factor":"2.00"}`}
 		}, false),
 		Entry("a max-cpu annotation that does not parse", func(p *corev1.Pod) {
-			p.Annotations = map[string]string{kubeheadroomv1alpha1.AnnotationMaxCPU: "lots"}
+			p.Annotations = map[string]string{kubeheadroomv1beta1.AnnotationMaxCPU: "lots"}
 		}, false),
 		Entry("a mode label other than unmanaged", func(p *corev1.Pod) {
-			p.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged}
+			p.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged}
 		}, false),
 		Entry("an unrelated label", func(p *corev1.Pod) {
 			p.Labels = map[string]string{"app": "x"}
@@ -154,7 +154,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			r, _ := newResizeErrReconciler("settled", nil)
 			pinTime(r)
 			optedOut := resizeErrPod("opted-out")
-			optedOut.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+			optedOut.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 			Expect(r.Create(ctx, optedOut)).To(Succeed())
 			r.backoff.Store(nsA+"/opted-out", r.clock().Add(-time.Second))
 
@@ -301,7 +301,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			Expect(k8sClient.Create(ctx, enrolledNamespace(managedNS))).To(Succeed())
 			Expect(k8sClient.Create(ctx, enrolledNamespace(refusedNS))).To(Succeed())
 			Expect(k8sClient.Create(ctx, &corev1.Namespace{Name: lateNS})).To(Succeed())
-			applyConfigWith(true, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+			applyConfigWith(true, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 				spec.NamespaceSelector = &metav1.LabelSelector{MatchLabels: map[string]string{enrollLabel: labelOn}}
 				spec.ExcludedNodeSelector = &metav1.LabelSelector{MatchLabels: map[string]string{excludeLabel: labelOn}}
 				spec.Quantum = resource.MustParse("10m")
@@ -342,7 +342,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 		AfterAll(func() {
 			stop()
 			Eventually(stopped).WithTimeout(30 * time.Second).Should(BeClosed())
-			_ = k8sClient.Delete(ctx, &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName})
+			_ = k8sClient.Delete(ctx, &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName})
 		})
 
 		It("spreads a dryRun flip at the per-node rate rather than patching every pod at once", func() {
@@ -369,7 +369,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			nodes, reconciles, patches := nodeCount(), reconcileCount(), applied()
 			version := getPod("a-0").ResourceVersion
 
-			applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+			applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 				spec.DebouncePeriod = metav1.Duration{Duration: 3 * time.Second}
 			})
 			Eventually(func() uint64 { return reconcileCount() - reconciles }).
@@ -383,14 +383,14 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 		It("does not reconcile on the controller's own writes or on anything it does not read", func() {
 			awaitQuiet()
 
-			var hc kubeheadroomv1alpha1.HeadroomConfig
-			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: kubeheadroomv1alpha1.SingletonName}, &hc)).To(Succeed())
+			var hc kubeheadroomv1beta1.HeadroomConfig
+			Expect(k8sClient.Get(ctx, types.NamespacedName{Name: kubeheadroomv1beta1.SingletonName}, &hc)).To(Succeed())
 			hc.Status.ManagedPods = 99
 			Expect(k8sClient.Status().Update(ctx, &hc)).To(Succeed())
 			expectNoReconcile()
 
 			pod := getPod("a-0")
-			pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus] = `{"factor":"9.99"}`
+			pod.Annotations[kubeheadroomv1beta1.AnnotationStatus] = `{"factor":"9.99"}`
 			pod.Labels = map[string]string{"app": "x"}
 			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 			expectNoReconcile()
@@ -405,12 +405,12 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 		It("applies and lifts max-cpu on a running pod", func() {
 			awaitQuiet()
 			pod := getPod("a-1")
-			pod.Annotations[kubeheadroomv1alpha1.AnnotationMaxCPU] = maxCPU300m
+			pod.Annotations[kubeheadroomv1beta1.AnnotationMaxCPU] = maxCPU300m
 			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 			awaitLimit(managedNS, "a-1", 300)
 
 			pod = getPod("a-1")
-			delete(pod.Annotations, kubeheadroomv1alpha1.AnnotationMaxCPU)
+			delete(pod.Annotations, kubeheadroomv1beta1.AnnotationMaxCPU)
 			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 			awaitLimit(managedNS, "a-1", 1000)
 		})
@@ -419,7 +419,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 			awaitQuiet()
 			managed := testutil.ToFloat64(nodeManagedPods.WithLabelValues(nodeA))
 			pod := getPod("a-2")
-			pod.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+			pod.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 
 			Eventually(func() float64 { return testutil.ToFloat64(nodeManagedPods.WithLabelValues(nodeA)) }).
@@ -485,10 +485,10 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 
 			for _, change := range []func(*corev1.Pod){
 				func(p *corev1.Pod) {
-					p.Annotations = map[string]string{kubeheadroomv1alpha1.AnnotationMaxCPU: maxCPU300m}
+					p.Annotations = map[string]string{kubeheadroomv1beta1.AnnotationMaxCPU: maxCPU300m}
 				},
 				func(p *corev1.Pod) {
-					p.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+					p.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 				},
 			} {
 				reconciles, patches := reconcileCount(), applied()
@@ -500,7 +500,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 				awaitQuiet()
 				Expect(applied()).To(Equal(patches))
 				Expect(podLimitMilli(managedNS, podLevel)).To(Equal(int64(1000)))
-				Expect(getPod(podLevel).Annotations).NotTo(HaveKey(kubeheadroomv1alpha1.AnnotationStatus))
+				Expect(getPod(podLevel).Annotations).NotTo(HaveKey(kubeheadroomv1beta1.AnnotationStatus))
 			}
 		})
 
@@ -530,7 +530,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 		// 4250m or 7500m with one out.
 		It("holds a neighbor's limit still while two pods refused out of step keep retrying", func() {
 			awaitQuiet()
-			applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+			applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 				spec.DebouncePeriod = metav1.Duration{Duration: 100 * time.Millisecond}
 			})
 			awaitQuiet()
@@ -577,7 +577,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 		It("reconciles every node when the config is deleted, since dry-run is then the default", func() {
 			awaitQuiet()
 			nodes, reconciles := nodeCount(), reconcileCount()
-			Expect(k8sClient.Delete(ctx, &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName})).To(Succeed())
+			Expect(k8sClient.Delete(ctx, &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName})).To(Succeed())
 			Eventually(func() uint64 { return reconcileCount() - reconciles }).
 				WithTimeout(10 * time.Second).WithPolling(20 * time.Millisecond).Should(BeNumerically(">=", nodes))
 		})

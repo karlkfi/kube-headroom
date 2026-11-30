@@ -17,7 +17,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // These specs cover the §7 / §6.2c per-node write-pressure bound: the per-node
@@ -35,17 +35,17 @@ const rateLimitNodeName = "ratelimit-node"
 // pinned to pps. The policy knobs mirror the CRD defaults (the fake client applies
 // no apiserver defaulting) so each solo Burstable pod computes a real, applied
 // resize; only the rate bound decides how many land per pass.
-func rateLimitConfig(pps int32) *kubeheadroomv1alpha1.HeadroomConfig {
+func rateLimitConfig(pps int32) *kubeheadroomv1beta1.HeadroomConfig {
 	dr := false
-	return &kubeheadroomv1alpha1.HeadroomConfig{
-		Name: kubeheadroomv1alpha1.SingletonName,
-		Spec: kubeheadroomv1alpha1.HeadroomConfigSpec{
+	return &kubeheadroomv1beta1.HeadroomConfig{
+		Name: kubeheadroomv1beta1.SingletonName,
+		Spec: kubeheadroomv1beta1.HeadroomConfigSpec{
 			DryRun:        &dr,
 			MinBurstFloor: resource.MustParse("1"),
 			MaxMultiplier: resource.MustParse("10"),
 			Quantum:       resource.MustParse("10m"),
-			Deadband:      kubeheadroomv1alpha1.Deadband{GrowPercent: 10, ShrinkPercent: 5},
-			RateLimits:    kubeheadroomv1alpha1.RateLimits{PerNodePatchesPerSecond: pps},
+			Deadband:      kubeheadroomv1beta1.Deadband{GrowPercent: 10, ShrinkPercent: 5},
+			RateLimits:    kubeheadroomv1beta1.RateLimits{PerNodePatchesPerSecond: pps},
 		},
 	}
 }

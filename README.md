@@ -14,7 +14,8 @@ only on scheduling events and changes to Headroom's settings — deterministic,
 low-churn, and debuggable.
 
 > **Status: v0.2.0 released** — installable via the Helm charts (see the
-> [operator runbook](docs/runbook.md)); the API is `v1alpha1` and defaults to
+> [operator runbook](docs/runbook.md)); the released API is `v1alpha1` (`main` serves `v1beta1`, keeping
+> `v1alpha1` as deprecated) and defaults to
 > **`dryRun: true`**. Roadmap and priorities live in
 > [the backlog](https://kube-headroom.dev/docs/queue/).
 
