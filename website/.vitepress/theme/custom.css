@@ -51,3 +51,42 @@
     display: block;
   }
 }
+
+/* A reader's own text spacing (WCAG 1.4.12) widens the navbar's labels. Lay
+   the space beside them out as 4-12px grid tracks, so it gives way before the
+   bar overflows and stays 12px while there is room. */
+.VPNav .VPNavBar .VPNavBarMenu {
+  min-width: 0;
+}
+
+.VPNav .VPNavBar .VPNavBarMenuLink {
+  display: grid;
+  grid-template-columns: minmax(4px, 12px) auto minmax(4px, 12px);
+  padding: 0;
+}
+
+.VPNav .VPNavBar .VPNavBarMenuLink::before,
+.VPNav .VPNavBar .VPNavBarMenuLink::after {
+  content: "";
+}
+
+/* Without a sidebar (the 404 page) the brand shares the row, so the search
+   box's left padding has to give way too. */
+@media (min-width: 960px) {
+  .VPNav .VPNavBar:not(.has-sidebar) .VPNavBarSearch {
+    display: grid;
+    grid-template-columns: minmax(4px, 32px) auto;
+    justify-content: start;
+    padding-left: 0;
+  }
+
+  .VPNav .VPNavBar:not(.has-sidebar) .VPNavBarSearch::before {
+    content: "";
+  }
+}
+
+@media (max-width: 404px) {
+  .VPNav .VPNavBar .content-body {
+    column-gap: 0;
+  }
+}
