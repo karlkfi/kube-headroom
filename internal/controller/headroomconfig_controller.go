@@ -18,7 +18,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 const (
@@ -82,7 +82,7 @@ type HeadroomConfigReconciler struct {
 func (r *HeadroomConfigReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	log := logf.FromContext(ctx)
 
-	var hc kubeheadroomv1alpha1.HeadroomConfig
+	var hc kubeheadroomv1beta1.HeadroomConfig
 	if err := r.Get(ctx, req.NamespacedName, &hc); err != nil {
 		// Absent (never created, or deleted): there is no object to write status to.
 		return ctrl.Result{}, client.IgnoreNotFound(err)
@@ -120,7 +120,7 @@ func (r *HeadroomConfigReconciler) Reconcile(ctx context.Context, req ctrl.Reque
 }
 
 // readyMessage summarizes what the controller is doing for `kubectl describe`.
-func readyMessage(hc *kubeheadroomv1alpha1.HeadroomConfig, pods, nodes int) string {
+func readyMessage(hc *kubeheadroomv1beta1.HeadroomConfig, pods, nodes int) string {
 	mode := "enforcing"
 	if hc.Spec.DryRun == nil || *hc.Spec.DryRun {
 		mode = "dry-run"
@@ -131,7 +131,7 @@ func readyMessage(hc *kubeheadroomv1alpha1.HeadroomConfig, pods, nodes int) stri
 // headroomConfigRequests maps any watched pod/node event onto the one singleton
 // config key, so a change in what Headroom manages nudges a status refresh.
 func headroomConfigRequests(context.Context, client.Object) []reconcile.Request {
-	return []reconcile.Request{{Name: kubeheadroomv1alpha1.SingletonName}}
+	return []reconcile.Request{{Name: kubeheadroomv1beta1.SingletonName}}
 }
 
 // SetupWithManager sets up the controller with the Manager. It watches the
@@ -141,7 +141,7 @@ func headroomConfigRequests(context.Context, client.Object) []reconcile.Request 
 // node reconciler updates its in-memory counts after such an event has fired.
 func (r *HeadroomConfigReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
-		For(&kubeheadroomv1alpha1.HeadroomConfig{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
+		For(&kubeheadroomv1beta1.HeadroomConfig{}, builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Pod{}, handler.EnqueueRequestsFromMapFunc(headroomConfigRequests),
 			builder.WithPredicates(predicate.Funcs{UpdateFunc: podUpdateRelevant})).
 		Watches(&corev1.Node{}, handler.EnqueueRequestsFromMapFunc(headroomConfigRequests),

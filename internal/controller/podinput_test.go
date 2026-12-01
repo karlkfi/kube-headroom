@@ -7,7 +7,7 @@ import (
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // Shared test constants (kept here so the envtest specs in node_controller_test.go
@@ -64,14 +64,14 @@ func TestBaseEnqueueDelay(t *testing.T) {
 
 func TestResolveConfig(t *testing.T) {
 	tru := true
-	hc := &kubeheadroomv1alpha1.HeadroomConfig{Spec: kubeheadroomv1alpha1.HeadroomConfigSpec{
+	hc := &kubeheadroomv1beta1.HeadroomConfig{Spec: kubeheadroomv1beta1.HeadroomConfigSpec{
 		MinBurstFloor:  resource.MustParse("2"),
 		MaxMultiplier:  resource.MustParse("8"),
 		Quantum:        resource.MustParse("25m"),
-		Deadband:       kubeheadroomv1alpha1.Deadband{GrowPercent: 15, ShrinkPercent: 5},
+		Deadband:       kubeheadroomv1beta1.Deadband{GrowPercent: 15, ShrinkPercent: 5},
 		DryRun:         &tru,
 		DebouncePeriod: metav1.Duration{Duration: 3 * time.Second},
-		RateLimits:     kubeheadroomv1alpha1.RateLimits{PerNodePatchesPerSecond: 20},
+		RateLimits:     kubeheadroomv1beta1.RateLimits{PerNodePatchesPerSecond: 20},
 	}}
 	got := resolveConfig(hc, defaultDebouncePeriod)
 	if got.policy.MinBurstFloorMilli != 2000 {

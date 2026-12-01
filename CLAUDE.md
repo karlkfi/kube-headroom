@@ -41,12 +41,15 @@ key; `docs/queue/README.md` has the filing rules. Conventions:
 ## Layout
 
 kubebuilder v4 project. API group / annotation prefix: **`kube-headroom.dev`**
-(defined once as `v1alpha1.GroupName`).
+(defined once as `v1beta1.GroupName`).
 
 - `internal/policy/` — pure, k8s-free policy core (`ComputeNode`); table +
   property tests cover every §5 invariant.
-- `api/v1alpha1/` — `HeadroomConfig` CRD (cluster-scoped singleton, name
-  `cluster`; §9.3) and the label/annotation key constants.
+- `api/v1beta1/` — `HeadroomConfig` CRD, the stored version (cluster-scoped
+  singleton, name `cluster`; §9.3), and the label/annotation key constants.
+- `api/v1alpha1/` — the same `HeadroomConfig`, deprecated but still served. Its
+  schema must stay identical to v1beta1's: the CRD converts with `strategy:
+  None`, and `test/upgrade` fails if the two drift.
 - `internal/controller/` — controllers (`node_controller.go` is the node reconciler).
 - `config/` — kustomize manifests (CRD, RBAC, manager). Since Q21 these are the
   **generation source only**, not the deploy path: `make manifests generate`

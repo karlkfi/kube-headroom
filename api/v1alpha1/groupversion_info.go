@@ -1,4 +1,8 @@
 // Package v1alpha1 contains API Schema definitions for the kube-headroom v1alpha1 API group.
+//
+// Deprecated: v1alpha1 is served only so objects created before v1beta1 keep
+// working; use v1beta1. Its schema must stay identical to v1beta1's, because the
+// CRD converts with strategy None, which rewrites apiVersion and nothing else.
 // +kubebuilder:object:generate=true
 // +groupName=kube-headroom.dev
 package v1alpha1

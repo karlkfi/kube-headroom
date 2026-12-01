@@ -12,7 +12,7 @@ conditions, events, and metrics follow the same rules.
 
 Label and annotation *values* that select behavior are enum keywords
 (`managed`, `unmanaged`), not booleans. Canonical source and rationale:
-[`api/v1alpha1/labels.go`](../../api/v1alpha1/labels.go).
+[`api/v1beta1/labels.go`](../../api/v1beta1/labels.go).
 
 The reason is YAML 1.1 coercion: an unquoted `true` / `false` / `yes` / `no` is
 parsed as a boolean by many tools before Headroom ever sees the string, so a

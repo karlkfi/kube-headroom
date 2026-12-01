@@ -10,7 +10,7 @@ docs: [runbook](runbook.md), [tenant guide](tenant-guide.md), [applicability
 matrix](applicability.md).
 
 > **Note on prefixes.** The label/annotation prefix is `kube-headroom.dev`,
-> defined once as `v1alpha1.GroupName` (§9.1). Earlier drafts used a
+> defined once as `v1beta1.GroupName` (§9.1). Earlier drafts used a
 > `headroom.io/*` placeholder; every key below has been updated to the adopted
 > prefix and the enum-keyword `mode` label that shipped (Q10).
 
@@ -443,7 +443,8 @@ On a trusted, single-tenant cluster, simply omitting CPU limits (or running kube
 ```
 kube-headroom/
   cmd/main.go
-  api/v1alpha1/headroomconfig_types.go     # cluster-scoped config CRD
+  api/v1beta1/headroomconfig_types.go      # cluster-scoped config CRD (stored version)
+  api/v1alpha1/headroomconfig_types.go     # deprecated, still served, same schema
   internal/controller/node_controller.go   # informers, debounce, patching
   internal/policy/policy.go                # PURE FUNCTIONS — no k8s deps
   internal/policy/policy_test.go           # table tests, property tests
@@ -455,7 +456,7 @@ kube-headroom/
   dashboards/headroom.json
 ```
 
-Naming note: Kubernetes convention requires annotation/label prefixes to be a DNS domain the project controls. The prefix is **`kube-headroom.dev`**, defined once as `v1alpha1.GroupName` and equal to the CRD's API group (cert-manager style). Every label/annotation key derives from it (`kube-headroom.dev/mode`, `/status`, `/max-cpu`); it is a single constant precisely because migrating deployed tenant annotations later is painful.
+Naming note: Kubernetes convention requires annotation/label prefixes to be a DNS domain the project controls. The prefix is **`kube-headroom.dev`**, defined once as `v1beta1.GroupName` and equal to the CRD's API group (cert-manager style). Every label/annotation key derives from it (`kube-headroom.dev/mode`, `/status`, `/max-cpu`); it is a single constant precisely because migrating deployed tenant annotations later is painful.
 
 ### 9.2 The policy core (keep it boring and pure)
 

@@ -26,7 +26,7 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
 )
 
@@ -127,7 +127,7 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 		return func() bool {
 			var pod corev1.Pod
 			Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: ns, Name: name}, &pod)).To(Succeed())
-			_, ok := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]
+			_, ok := pod.Annotations[kubeheadroomv1beta1.AnnotationStatus]
 			return ok
 		}
 	}
@@ -161,7 +161,7 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 		node = nextNode()
 		makeNode(node, 8)
 		Expect(k8sClient.Create(ctx, &corev1.Namespace{Name: ns, Labels: map[string]string{enrollLabel: "yes"}})).To(Succeed())
-		applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+		applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 			spec.NamespaceSelector = &metav1.LabelSelector{MatchLabels: map[string]string{enrollLabel: "yes"}}
 			spec.Quantum = resource.MustParse("10m")
 			spec.MaxMultiplier = resource.MustParse("10")
@@ -212,7 +212,7 @@ var _ = Describe("Pods under a limit-managing VPA (§6.3)", Ordered, func() {
 		stop()
 		Eventually(stopped).WithTimeout(30 * time.Second).Should(BeClosed())
 		_ = envtest.UninstallCRDs(cfg, crd)
-		_ = k8sClient.Delete(ctx, &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName})
+		_ = k8sClient.Delete(ctx, &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName})
 	})
 
 	It("manages every pod on a cluster without the CRD", func() {

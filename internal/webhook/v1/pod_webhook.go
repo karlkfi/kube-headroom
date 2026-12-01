@@ -13,7 +13,7 @@ import (
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 	"sigs.k8s.io/controller-runtime/pkg/webhook/admission"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/eligibility"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
 )
@@ -169,7 +169,7 @@ type webhookConfig struct {
 	multiplier    float64
 	maxMultiplier float64
 	quantumMilli  int64
-	spec          *kubeheadroomv1alpha1.HeadroomConfigSpec
+	spec          *kubeheadroomv1beta1.HeadroomConfigSpec
 }
 
 // loadConfig reads the HeadroomConfig singleton. When it is absent the webhook
@@ -177,8 +177,8 @@ type webhookConfig struct {
 // until an operator opts in (§9.3). The bool is false only on a read error other
 // than NotFound, which fails open (no mutation).
 func (d *PodCustomDefaulter) loadConfig(ctx context.Context) (webhookConfig, bool) {
-	var hc kubeheadroomv1alpha1.HeadroomConfig
-	err := d.Reader.Get(ctx, types.NamespacedName{Name: kubeheadroomv1alpha1.SingletonName}, &hc)
+	var hc kubeheadroomv1beta1.HeadroomConfig
+	err := d.Reader.Get(ctx, types.NamespacedName{Name: kubeheadroomv1beta1.SingletonName}, &hc)
 	if apierrors.IsNotFound(err) {
 		return webhookConfig{dryRun: true}, true
 	}
@@ -209,7 +209,7 @@ func (d *PodCustomDefaulter) loadConfig(ctx context.Context) (webhookConfig, boo
 // (§6.3), honoring ExcludedNamespaces and a custom NamespaceSelector even though
 // the MutatingWebhookConfiguration already coarse-filters on the mode label. A
 // namespace it cannot read fails open (no mutation).
-func (d *PodCustomDefaulter) namespaceManaged(ctx context.Context, pod *corev1.Pod, spec *kubeheadroomv1alpha1.HeadroomConfigSpec) bool {
+func (d *PodCustomDefaulter) namespaceManaged(ctx context.Context, pod *corev1.Pod, spec *kubeheadroomv1beta1.HeadroomConfigSpec) bool {
 	name := pod.Namespace
 	if name == "" {
 		if req, err := admission.RequestFromContext(ctx); err == nil {

@@ -128,7 +128,7 @@ workflow preserves this; don't "fix" it.
 
 - Chart `version` and `appVersion` are stamped from the tag at package time —
   the `0.1.0` values checked into `charts/*/Chart.yaml` are dev placeholders.
-- The CRDs chart's checked-in `appVersion: v1alpha1` tracks API maturity, but
+- The CRDs chart's checked-in `appVersion: v1beta1` tracks API maturity, but
   the release pipeline stamps it with the release version like the operator
   chart; API-maturity progression is
   [its own plan](../plan/api-version-progression.md).

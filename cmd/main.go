@@ -27,7 +27,7 @@ import (
 
 	corev1 "k8s.io/api/core/v1"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/controller"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
 	webhookv1 "github.com/karlkfi/kube-headroom/internal/webhook/v1"
@@ -50,8 +50,8 @@ var (
 func init() {
 	utilruntime.Must(clientgoscheme.AddToScheme(scheme))
 
-	utilruntime.Must(kubeheadroomv1alpha1.AddToScheme(scheme))
 	utilruntime.Must(corev1.AddToScheme(scheme))
+	utilruntime.Must(kubeheadroomv1beta1.AddToScheme(scheme))
 	// +kubebuilder:scaffold:scheme
 }
 
@@ -253,8 +253,8 @@ func bootstrapRateLimits(ctx context.Context, restConfig *rest.Config) (float32,
 			"err", err.Error())
 		return defaultClientQPS, defaultClientBurst
 	}
-	var hc kubeheadroomv1alpha1.HeadroomConfig
-	if err := c.Get(ctx, types.NamespacedName{Name: kubeheadroomv1alpha1.SingletonName}, &hc); err != nil {
+	var hc kubeheadroomv1beta1.HeadroomConfig
+	if err := c.Get(ctx, types.NamespacedName{Name: kubeheadroomv1beta1.SingletonName}, &hc); err != nil {
 		if !apierrors.IsNotFound(err) {
 			setupLog.Info("Reading HeadroomConfig for rate limits failed; using defaults", "err", err.Error())
 		}
@@ -277,7 +277,7 @@ func shareClientRateLimit(restConfig *rest.Config, qps float32, burst int) {
 // the documented defaults for any unset (zero) field. The apiserver normally
 // defaults these via the CRD schema; the explicit fallback keeps the controller
 // correct even against a config written without them.
-func rateLimitsFrom(hc *kubeheadroomv1alpha1.HeadroomConfig) (float32, int) {
+func rateLimitsFrom(hc *kubeheadroomv1beta1.HeadroomConfig) (float32, int) {
 	qps, burst := defaultClientQPS, defaultClientBurst
 	if hc == nil {
 		return qps, burst

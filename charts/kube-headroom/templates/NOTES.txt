@@ -17,7 +17,7 @@ Manage a namespace with Headroom by labelling it:
 
 Then create the singleton HeadroomConfig (name: cluster). A starting point:
 
-  kubectl apply -f https://raw.githubusercontent.com/karlkfi/kube-headroom/main/config/samples/kube-headroom_v1alpha1_headroomconfig.yaml
+  kubectl apply -f https://raw.githubusercontent.com/karlkfi/kube-headroom/main/config/samples/kube-headroom_v1beta1_headroomconfig.yaml
 
 Or enable headroomConfig.create=true to have this chart render it.
 {{- end }}

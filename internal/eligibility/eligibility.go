@@ -16,7 +16,7 @@ import (
 	"k8s.io/apimachinery/pkg/labels"
 	resourcehelper "k8s.io/component-helpers/resource"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // osWindows is the node OperatingSystem value for Windows nodes, which cannot
@@ -173,7 +173,7 @@ func SplitLimit(targetMilli int64, rcs []ResizableContainer) map[string]int64 {
 // kube-headroom.dev/mode: unmanaged label, overriding its namespace enrollment
 // (§6.3). Shared by the reconciler's Eligible gate and the webhook.
 func OptedOut(pod *corev1.Pod) bool {
-	return pod.Labels[kubeheadroomv1alpha1.LabelMode] == kubeheadroomv1alpha1.ModeUnmanaged
+	return pod.Labels[kubeheadroomv1beta1.LabelMode] == kubeheadroomv1beta1.ModeUnmanaged
 }
 
 // Eligible applies the pod-local eligibility gates Headroom needs before it may
@@ -233,7 +233,7 @@ func HasRestartOnResize(rcs []ResizableContainer) bool {
 // NamespaceManaged resolves namespace-level opt-in (§6.3): excluded namespaces
 // are never managed; otherwise the configured NamespaceSelector decides, and
 // when unset the default is the label kube-headroom.dev/mode=managed.
-func NamespaceManaged(ns *corev1.Namespace, spec *kubeheadroomv1alpha1.HeadroomConfigSpec) bool {
+func NamespaceManaged(ns *corev1.Namespace, spec *kubeheadroomv1beta1.HeadroomConfigSpec) bool {
 	if slices.Contains(spec.ExcludedNamespaces, ns.Name) {
 		return false
 	}
@@ -244,7 +244,7 @@ func NamespaceManaged(ns *corev1.Namespace, spec *kubeheadroomv1alpha1.HeadroomC
 		}
 		return sel.Matches(labels.Set(ns.Labels))
 	}
-	return ns.Labels[kubeheadroomv1alpha1.LabelMode] == kubeheadroomv1alpha1.ModeManaged
+	return ns.Labels[kubeheadroomv1beta1.LabelMode] == kubeheadroomv1beta1.ModeManaged
 }
 
 // OwnerExcluded reports whether the pod is owned by anything in the operator's
@@ -252,7 +252,7 @@ func NamespaceManaged(ns *corev1.Namespace, spec *kubeheadroomv1alpha1.HeadroomC
 // entry's Kind and — when the entry constrains them — its APIGroup and Name. The
 // owner's APIVersion (e.g. "apps/v1") is reduced to its group ("apps") for the
 // APIGroup comparison; core-group owners carry an empty group.
-func OwnerExcluded(pod *corev1.Pod, excluded []kubeheadroomv1alpha1.ExcludedOwner) bool {
+func OwnerExcluded(pod *corev1.Pod, excluded []kubeheadroomv1beta1.ExcludedOwner) bool {
 	for _, ref := range pod.OwnerReferences {
 		group, _, _ := strings.Cut(ref.APIVersion, "/") // "apps/v1" -> "apps"; "v1" -> ""
 		for _, e := range excluded {
@@ -276,7 +276,7 @@ func OwnerExcluded(pod *corev1.Pod, excluded []kubeheadroomv1alpha1.ExcludedOwne
 // structurally; static CPU/Memory Manager and NUMA-pinned nodes, where resize is
 // prohibited, are opt-out via the operator's ExcludedNodeSelector (with the §6.4
 // Infeasible back-off as the defensive fallback when a node is not pre-labeled).
-func NodeManageable(node *corev1.Node, spec *kubeheadroomv1alpha1.HeadroomConfigSpec) bool {
+func NodeManageable(node *corev1.Node, spec *kubeheadroomv1beta1.HeadroomConfigSpec) bool {
 	if node.Status.NodeInfo.OperatingSystem == osWindows || node.Labels[corev1.LabelOSStable] == osWindows {
 		return false
 	}
@@ -294,7 +294,7 @@ func NodeManageable(node *corev1.Node, spec *kubeheadroomv1alpha1.HeadroomConfig
 
 // UserCapMilli reads the optional per-pod ceiling annotation (§5.3); 0 = none.
 func UserCapMilli(pod *corev1.Pod) int64 {
-	v, ok := pod.Annotations[kubeheadroomv1alpha1.AnnotationMaxCPU]
+	v, ok := pod.Annotations[kubeheadroomv1beta1.AnnotationMaxCPU]
 	if !ok {
 		return 0
 	}

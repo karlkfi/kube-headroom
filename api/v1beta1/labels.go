@@ -1,4 +1,4 @@
-package v1alpha1
+package v1beta1
 
 // GroupName is the API group and the single prefix for every label and
 // annotation Headroom owns. Defined once here so migrating the prefix later

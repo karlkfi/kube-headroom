@@ -14,7 +14,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // podPinned sorts first on its node, ahead of the plain pod the refusal would strand.
@@ -92,7 +92,7 @@ var _ = Describe("NodeReconciler and the QoS-immutable resize rule (§4.1)", fun
 	})
 
 	AfterEach(func() {
-		_ = k8sClient.Delete(ctx, &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName})
+		_ = k8sClient.Delete(ctx, &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName})
 	})
 
 	var podSeq int
@@ -177,7 +177,7 @@ var _ = Describe("NodeReconciler and the QoS-immutable resize rule (§4.1)", fun
 	)
 
 	It("shrinks memory-pinned and plain pods on a node with no slack, without churn", func() {
-		applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+		applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 			spec.Quantum = resource.MustParse("10m")
 		})
 		makeManagedNamespace()

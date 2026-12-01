@@ -1,3 +1,6 @@
+# Deprecated: v1alpha1 is still served but v1beta1 is the stored version; use
+# kube-headroom_v1beta1_headroomconfig.yaml. This file stays because the NOTES
+# of the v0.1.0 and v0.2.0 charts link to it.
 apiVersion: kube-headroom.dev/v1alpha1
 kind: HeadroomConfig
 metadata:

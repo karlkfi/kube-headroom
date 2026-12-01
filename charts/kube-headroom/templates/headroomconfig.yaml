@@ -10,7 +10,7 @@ mapper and fails "no matches for kind HeadroomConfig"; keeping the CRD on its ow
 chart avoids that and keeps cluster-wide schema changes off the operator's
 upgrade path.)
 */}}
-apiVersion: kube-headroom.dev/v1alpha1
+apiVersion: kube-headroom.dev/v1beta1
 kind: HeadroomConfig
 metadata:
   name: cluster

@@ -165,6 +165,35 @@ their current limits stay put — Headroom never *removes* a limit).
 
 ---
 
+## Upgrading
+
+Upgrade the CRD chart first, then the operator chart. The operator reads its
+config at the newest API version it knows, so an operator newer than the CRD
+chart cannot read `HeadroomConfig/cluster`, and the operator chart's
+`headroomConfig.create` object fails to apply.
+
+### The v1beta1 API
+
+The CRD chart now serves `HeadroomConfig` at two versions with one schema:
+`kube-headroom.dev/v1beta1`, which is the version stored in etcd, and
+`kube-headroom.dev/v1alpha1`, which is still served but deprecated. A request
+to v1alpha1 succeeds and carries the warning `kube-headroom.dev/v1alpha1
+HeadroomConfig is deprecated; use kube-headroom.dev/v1beta1`.
+
+Your existing `cluster` object needs no action. Upgrading the CRD leaves it
+untouched, and reads through either version return the same spec and status.
+Move your manifests and GitOps sources to `apiVersion: kube-headroom.dev/v1beta1`
+before a later release stops serving v1alpha1. That release will carry its own
+migration step, because the CRD's `status.storedVersions` keeps listing
+`v1alpha1` until every stored object has been rewritten.
+
+Once the new CRD is in place, the CRD chart cannot be rolled back to v0.2.0 or
+earlier. The apiserver refuses to drop `v1beta1` from the CRD while
+`storedVersions` lists it. Rolling the operator chart back is fine, because the
+older operator reads v1alpha1, which is still served.
+
+---
+
 ## Requiring CPU requests (optional)
 
 <a id="require-cpu-requests"></a>

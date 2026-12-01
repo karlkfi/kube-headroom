@@ -7,7 +7,7 @@ import (
 	"k8s.io/client-go/tools/events"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // These specs cover Q37: backoff state is in-memory only, so a controller
@@ -23,7 +23,7 @@ var _ = Describe("NodeReconciler backoff reconstruction after restart (Q37)", fu
 	}
 
 	AfterEach(func() {
-		hc := &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName}
+		hc := &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName}
 		_ = k8sClient.Delete(ctx, hc)
 	})
 

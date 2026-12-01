@@ -207,6 +207,7 @@ type HeadroomConfigStatus struct {
 
 // +kubebuilder:object:root=true
 // +kubebuilder:subresource:status
+// +kubebuilder:deprecatedversion:warning="kube-headroom.dev/v1alpha1 HeadroomConfig is deprecated; use kube-headroom.dev/v1beta1"
 // +kubebuilder:resource:scope=Cluster,path=headroomconfigs,shortName=hcfg
 // +kubebuilder:validation:XValidation:rule="self.metadata.name == 'cluster'",message="HeadroomConfig is a singleton; the only allowed name is 'cluster'"
 // +kubebuilder:printcolumn:name="Policy",type=string,JSONPath=`.spec.policy`

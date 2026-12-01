@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // These specs drive the NodeReconciler against a real apiserver (envtest). There
@@ -57,7 +57,7 @@ func makeWindowsNode(name string, cores int64) {
 func makeManagedNamespace() {
 	ns := &corev1.Namespace{
 		Name:   nsA,
-		Labels: map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged}}
+		Labels: map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged}}
 	err := k8sClient.Create(ctx, ns)
 	if err != nil && !apierrors.IsAlreadyExists(err) {
 		Expect(err).NotTo(HaveOccurred())
@@ -186,9 +186,9 @@ func applyConfig(dryRun bool) {
 
 // applyConfigWith upserts the singleton with dryRun plus an optional extra
 // mutation of the spec (e.g. ExcludedOwners, ExcludedNodeSelector).
-func applyConfigWith(dryRun bool, extra func(*kubeheadroomv1alpha1.HeadroomConfigSpec)) {
+func applyConfigWith(dryRun bool, extra func(*kubeheadroomv1beta1.HeadroomConfigSpec)) {
 	dr := dryRun
-	hc := &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName}
+	hc := &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName}
 	_, err := controllerutilCreateOrPatch(hc, func() {
 		hc.Spec.DryRun = &dr
 		if extra != nil {
@@ -200,8 +200,8 @@ func applyConfigWith(dryRun bool, extra func(*kubeheadroomv1alpha1.HeadroomConfi
 
 // controllerutilCreateOrPatch is a tiny inline upsert to avoid pulling in extra
 // deps; it creates or updates the HeadroomConfig singleton.
-func controllerutilCreateOrPatch(hc *kubeheadroomv1alpha1.HeadroomConfig, mutate func()) (bool, error) {
-	var existing kubeheadroomv1alpha1.HeadroomConfig
+func controllerutilCreateOrPatch(hc *kubeheadroomv1beta1.HeadroomConfig, mutate func()) (bool, error) {
+	var existing kubeheadroomv1beta1.HeadroomConfig
 	err := k8sClient.Get(ctx, types.NamespacedName{Name: hc.Name}, &existing)
 	if apierrors.IsNotFound(err) {
 		mutate()
@@ -229,7 +229,7 @@ var _ = Describe("NodeReconciler", func() {
 	podStatusAnnotation := func(name string) map[string]any {
 		var pod corev1.Pod
 		Expect(k8sClient.Get(ctx, types.NamespacedName{Namespace: nsA, Name: name}, &pod)).To(Succeed())
-		raw := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]
+		raw := pod.Annotations[kubeheadroomv1beta1.AnnotationStatus]
 		if raw == "" {
 			return nil
 		}
@@ -246,7 +246,7 @@ var _ = Describe("NodeReconciler", func() {
 
 	AfterEach(func() {
 		// Remove the config so each spec chooses its own dry-run posture.
-		hc := &kubeheadroomv1alpha1.HeadroomConfig{Name: kubeheadroomv1alpha1.SingletonName}
+		hc := &kubeheadroomv1beta1.HeadroomConfig{Name: kubeheadroomv1beta1.SingletonName}
 		_ = k8sClient.Delete(ctx, hc)
 	})
 
@@ -302,7 +302,7 @@ var _ = Describe("NodeReconciler", func() {
 	})
 
 	It("does not manage pods on a node matching ExcludedNodeSelector", func() {
-		applyConfigWith(false, func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+		applyConfigWith(false, func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
 			s.ExcludedNodeSelector = &metav1.LabelSelector{MatchLabels: map[string]string{nodeExcludedLabel: labelTrue}}
 		})
 		makeManagedNamespace()
@@ -321,8 +321,8 @@ var _ = Describe("NodeReconciler", func() {
 	})
 
 	It("does not manage a pod owned by an excluded owner", func() {
-		applyConfigWith(false, func(s *kubeheadroomv1alpha1.HeadroomConfigSpec) {
-			s.ExcludedOwners = []kubeheadroomv1alpha1.ExcludedOwner{{Kind: kindDaemonSet, APIGroup: groupApps}}
+		applyConfigWith(false, func(s *kubeheadroomv1beta1.HeadroomConfigSpec) {
+			s.ExcludedOwners = []kubeheadroomv1beta1.ExcludedOwner{{Kind: kindDaemonSet, APIGroup: groupApps}}
 		})
 		makeManagedNamespace()
 		node := nextNode()
@@ -631,11 +631,11 @@ var _ = Describe("NodeReconciler", func() {
 			Expect(podLimitMilli(nsA, name)).To(Equal(int64(8000)))
 		},
 		Entry("the pod opts out", func(pod *corev1.Pod) {
-			pod.Labels = map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeUnmanaged}
+			pod.Labels = map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeUnmanaged}
 			Expect(k8sClient.Update(ctx, pod)).To(Succeed())
 		}),
 		Entry("its namespace is excluded", func(*corev1.Pod) {
-			applyConfigWith(false, func(spec *kubeheadroomv1alpha1.HeadroomConfigSpec) {
+			applyConfigWith(false, func(spec *kubeheadroomv1beta1.HeadroomConfigSpec) {
 				spec.ExcludedNamespaces = []string{nsA}
 			})
 		}),

@@ -33,7 +33,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 	"sigs.k8s.io/controller-runtime/pkg/source"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/eligibility"
 	"github.com/karlkfi/kube-headroom/internal/policy"
 	"github.com/karlkfi/kube-headroom/internal/vpa"
@@ -115,7 +115,7 @@ type NodeReconciler struct {
 // policy knobs plus the operational toggles the reconciler itself acts on.
 type resolvedConfig struct {
 	policy         policy.Config
-	spec           kubeheadroomv1alpha1.HeadroomConfigSpec
+	spec           kubeheadroomv1beta1.HeadroomConfigSpec
 	dryRun         bool
 	perNodePPS     float64
 	debouncePeriod time.Duration
@@ -489,8 +489,8 @@ func forbiddenOutcome(msg string) (result, reason, refusedBy string) {
 // resolvedConfig. When the config is absent, Headroom runs with documented
 // defaults in dry-run (safe, observable) mode (§9.3).
 func (r *NodeReconciler) loadConfig(ctx context.Context) (*resolvedConfig, error) {
-	var hc kubeheadroomv1alpha1.HeadroomConfig
-	err := r.Get(ctx, types.NamespacedName{Name: kubeheadroomv1alpha1.SingletonName}, &hc)
+	var hc kubeheadroomv1beta1.HeadroomConfig
+	err := r.Get(ctx, types.NamespacedName{Name: kubeheadroomv1beta1.SingletonName}, &hc)
 	if apierrors.IsNotFound(err) {
 		return &resolvedConfig{
 			policy:         policy.DefaultConfig(),
@@ -507,7 +507,7 @@ func (r *NodeReconciler) loadConfig(ctx context.Context) (*resolvedConfig, error
 
 // resolveConfig converts a HeadroomConfig into a resolvedConfig. CRD defaults are
 // applied by the apiserver, so zero values here mean "explicitly set to zero".
-func resolveConfig(hc *kubeheadroomv1alpha1.HeadroomConfig, fallbackDebounce time.Duration) *resolvedConfig {
+func resolveConfig(hc *kubeheadroomv1beta1.HeadroomConfig, fallbackDebounce time.Duration) *resolvedConfig {
 	s := hc.Spec
 	cfg := policy.Config{
 		MinBurstFloorMilli: s.MinBurstFloor.MilliValue(),
@@ -802,7 +802,7 @@ func (r *NodeReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Watches(&corev1.Node{}, handler.EnqueueRequestsFromMapFunc(nodeToRequests),
 			builder.WithPredicates(predicate.Funcs{UpdateFunc: nodeUpdateRelevant})).
 		// Generation-filtered, or every status write would reconcile every node.
-		Watches(&kubeheadroomv1alpha1.HeadroomConfig{}, r.nodesEventHandler(r.allNodes),
+		Watches(&kubeheadroomv1beta1.HeadroomConfig{}, r.nodesEventHandler(r.allNodes),
 			builder.WithPredicates(predicate.GenerationChangedPredicate{})).
 		Watches(&corev1.Namespace{}, r.nodesEventHandler(func(ctx context.Context, o client.Object) []string {
 			return r.nodesHoldingPodsIn(ctx, o.GetName())

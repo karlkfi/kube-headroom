@@ -19,7 +19,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 )
 
 // These specs cover the §6.4 resize-error outcomes in classifyResizeError. Unlike
@@ -40,16 +40,16 @@ const (
 // apiserver defaulting), so a zero spec would leave maxMultiplier/quantum at 0 and
 // compute no target; these mirror the CRD defaults so the solo pod's target is a
 // real, applied resize.
-func resizeErrConfig() *kubeheadroomv1alpha1.HeadroomConfig {
+func resizeErrConfig() *kubeheadroomv1beta1.HeadroomConfig {
 	dr := false
-	return &kubeheadroomv1alpha1.HeadroomConfig{
-		Name: kubeheadroomv1alpha1.SingletonName,
-		Spec: kubeheadroomv1alpha1.HeadroomConfigSpec{
+	return &kubeheadroomv1beta1.HeadroomConfig{
+		Name: kubeheadroomv1beta1.SingletonName,
+		Spec: kubeheadroomv1beta1.HeadroomConfigSpec{
 			DryRun:        &dr,
 			MinBurstFloor: resource.MustParse("1"),
 			MaxMultiplier: resource.MustParse("10"),
 			Quantum:       resource.MustParse("10m"),
-			Deadband:      kubeheadroomv1alpha1.Deadband{GrowPercent: 10, ShrinkPercent: 5},
+			Deadband:      kubeheadroomv1beta1.Deadband{GrowPercent: 10, ShrinkPercent: 5},
 		},
 	}
 }
@@ -68,7 +68,7 @@ func resizeErrNode() *corev1.Node {
 func resizeErrNamespace() *corev1.Namespace {
 	return &corev1.Namespace{
 		Name:   nsA,
-		Labels: map[string]string{kubeheadroomv1alpha1.LabelMode: kubeheadroomv1alpha1.ModeManaged}}
+		Labels: map[string]string{kubeheadroomv1beta1.LabelMode: kubeheadroomv1beta1.ModeManaged}}
 }
 
 // resizeErrPod is a solo Burstable pod (1000m request, no limit) bound to the

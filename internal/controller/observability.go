@@ -11,7 +11,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	logf "sigs.k8s.io/controller-runtime/pkg/log"
 
-	kubeheadroomv1alpha1 "github.com/karlkfi/kube-headroom/api/v1alpha1"
+	kubeheadroomv1beta1 "github.com/karlkfi/kube-headroom/api/v1beta1"
 	"github.com/karlkfi/kube-headroom/internal/policy"
 )
 
@@ -78,7 +78,7 @@ func buildPodStatus(stats policy.NodeStats, nodePods int, targetMilli int64, dry
 // only, never the resize subresource, so it runs in dry-run as well (§9.3:
 // "compute + annotate + metric, no patches").
 func (r *NodeReconciler) writePodStatus(ctx context.Context, pod *corev1.Pod, desired podStatus) error {
-	if prevRaw := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]; prevRaw != "" {
+	if prevRaw := pod.Annotations[kubeheadroomv1beta1.AnnotationStatus]; prevRaw != "" {
 		var prev podStatus
 		if err := json.Unmarshal([]byte(prevRaw), &prev); err == nil {
 			prev.ComputedAt = ""
@@ -97,7 +97,7 @@ func (r *NodeReconciler) writePodStatus(ctx context.Context, pod *corev1.Pod, de
 	}
 	patch := map[string]any{
 		"metadata": map[string]any{
-			"annotations": map[string]any{kubeheadroomv1alpha1.AnnotationStatus: string(data)},
+			"annotations": map[string]any{kubeheadroomv1beta1.AnnotationStatus: string(data)},
 		},
 	}
 	body, err := json.Marshal(patch)
@@ -112,13 +112,13 @@ func (r *NodeReconciler) writePodStatus(ctx context.Context, pod *corev1.Pod, de
 // moving (§8.1). A pod holding its share through a backoff is still managed.
 func (r *NodeReconciler) clearUnmanagedStatus(ctx context.Context, inputs []policy.PodInput, byKey map[string]*corev1.Pod) {
 	patch := client.RawPatch(types.MergePatchType,
-		[]byte(`{"metadata":{"annotations":{"`+kubeheadroomv1alpha1.AnnotationStatus+`":null}}}`))
+		[]byte(`{"metadata":{"annotations":{"`+kubeheadroomv1beta1.AnnotationStatus+`":null}}}`))
 	for _, in := range inputs {
 		pod := byKey[in.Key]
 		if in.Managed || in.HoldsShare || pod == nil {
 			continue
 		}
-		if _, ok := pod.Annotations[kubeheadroomv1alpha1.AnnotationStatus]; !ok {
+		if _, ok := pod.Annotations[kubeheadroomv1beta1.AnnotationStatus]; !ok {
 			continue
 		}
 		if err := r.Patch(ctx, pod, patch); client.IgnoreNotFound(err) != nil {
