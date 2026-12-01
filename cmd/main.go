@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"flag"
 	"os"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
@@ -65,6 +66,7 @@ func main() {
 	var probeAddr string
 	var secureMetrics bool
 	var enableHTTP2 bool
+	var backoffPeriod time.Duration
 	var tlsOpts []func(*tls.Config)
 	flag.StringVar(&metricsAddr, "metrics-bind-address", "0", "The address the metrics endpoint binds to. "+
 		"Use :8443 for HTTPS or :8080 for HTTP, or leave as 0 to disable the metrics service.")
@@ -83,6 +85,8 @@ func main() {
 	flag.StringVar(&metricsCertKey, "metrics-cert-key", "tls.key", "The name of the metrics server key file.")
 	flag.BoolVar(&enableHTTP2, "enable-http2", false,
 		"If set, HTTP/2 will be enabled for the metrics and webhook servers")
+	flag.DurationVar(&backoffPeriod, "backoff-period", controller.DefaultBackoffPeriod,
+		"How long a pod is left alone after a CPU-limit resize is refused before it is retried.")
 	// Production defaults: JSON encoding, Info level, no stacktraces on warnings.
 	// Developers can still opt into console/debug output via the --zap-* flags
 	// (e.g. --zap-devel), which BindFlags wires up below.
@@ -93,6 +97,11 @@ func main() {
 	flag.Parse()
 
 	ctrl.SetLogger(zap.New(zap.UseFlagOptions(&opts)))
+
+	if backoffPeriod <= 0 {
+		setupLog.Error(nil, "--backoff-period must be positive", "backoff-period", backoffPeriod)
+		os.Exit(1)
+	}
 
 	// if the enable-http2 flag is false (the default), http/2 should be disabled
 	// due to its vulnerabilities. More specifically, disabling http/2 will
@@ -204,10 +213,11 @@ func main() {
 	// reads it to populate HeadroomConfig status, so it is constructed first and
 	// handed in (Q26).
 	nodeReconciler := &controller.NodeReconciler{
-		Client:   mgr.GetClient(),
-		Scheme:   mgr.GetScheme(),
-		Recorder: mgr.GetEventRecorder("headroom-node-controller"),
-		VPAs:     vpas,
+		Client:        mgr.GetClient(),
+		Scheme:        mgr.GetScheme(),
+		Recorder:      mgr.GetEventRecorder("headroom-node-controller"),
+		BackoffPeriod: backoffPeriod,
+		VPAs:          vpas,
 	}
 	if err := nodeReconciler.SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Failed to create controller", "controller", "node")

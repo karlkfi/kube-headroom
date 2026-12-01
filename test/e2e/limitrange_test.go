@@ -85,6 +85,11 @@ func limitRangeSpecs() {
 			Eventually(func(g Gomega) {
 				g.Expect(podPhase(g, refusedNamespace, "refused")).To(Equal("Running"))
 			}).WithTimeout(2 * time.Minute).WithPolling(time.Second).Should(Succeed())
+			// Each retry after a backoff is refused again and counted, which the next
+			// spec's limitrange-denied count must not see.
+			DeferCleanup(func() {
+				_, _ = kubectl("delete", "pod", "refused", "-n", refusedNamespace, "--ignore-not-found")
+			})
 
 			// Read first: a scrape pod is itself a pod event that can reconcile the worker.
 			before, quotaBefore := resizeResultCount(resultLabelLimitRange), resizeResultCount(resultLabelQuota)

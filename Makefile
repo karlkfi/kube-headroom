@@ -326,13 +326,14 @@ uninstall: helm ## Uninstall the CRD chart. resource-policy: keep leaves live He
 	"$(HELM)" uninstall $(CRDS_RELEASE) --namespace $(HELM_NAMESPACE) --ignore-not-found
 
 .PHONY: deploy
+# DEPLOY_ARGS is appended to the helm upgrade, e.g. DEPLOY_ARGS='--set-string extraArgs[0]=--backoff-period=10s'.
 deploy: helm ## Deploy/upgrade the operator to the current kubecontext (override IMG to set the image).
 	@repo="$$(printf '%s' '$(IMG)' | sed -E 's/(.*):[^:/]+$$/\1/')"; \
 	 tag="$$(printf '%s' '$(IMG)' | sed -E 's/.*:([^:/]+)$$/\1/')"; \
 	 "$(HELM)" upgrade --install $(OPERATOR_RELEASE) $(OPERATOR_CHART) \
 		--namespace $(HELM_NAMESPACE) --create-namespace \
 		--set-string image.repository="$$repo" \
-		--set-string image.tag="$$tag"
+		--set-string image.tag="$$tag" $(DEPLOY_ARGS)
 
 .PHONY: undeploy
 undeploy: helm ## Undeploy the operator from the current kubecontext.

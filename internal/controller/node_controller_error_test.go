@@ -154,7 +154,7 @@ var _ = Describe("NodeReconciler resize-error outcomes (§6.4)", func() {
 		// A refused resize is handled, not fatal: no error, and the only requeue is
 		// for when the backoff window ends.
 		Expect(err).NotTo(HaveOccurred())
-		Expect(res.RequeueAfter).To(BeNumerically(">", defaultBackoffPeriod))
+		Expect(res.RequeueAfter).To(BeNumerically(">", DefaultBackoffPeriod))
 
 		Expect(testutil.ToFloat64(resizesTotal.WithLabelValues(resultQuotaDenied))).
 			To(Equal(before + 1))

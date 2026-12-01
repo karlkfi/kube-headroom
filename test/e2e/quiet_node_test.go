@@ -25,8 +25,9 @@ const (
 	// quietSettleWindow is longer than the e2e config's largest jittered debounce
 	// (1.5s) plus an actuation, and shorter than any backoff window.
 	quietSettleWindow = 8 * time.Second
-	// defaultBackoff mirrors defaultBackoffPeriod in the node reconciler.
-	defaultBackoff = 60 * time.Second
+	// e2eBackoff is the manager's --backoff-period, which the suite deploys with.
+	// It must stay longer than quietSettleWindow.
+	e2eBackoff = 10 * time.Second
 )
 
 // quietNodeSpecs covers design §6.2's non-scheduling triggers: each spec changes a
@@ -157,8 +158,8 @@ func quietNodeSpecs() {
 
 			Eventually(func(g Gomega) {
 				g.Expect(leaderMetric(`headroom_resizes_total{result="limitrange-denied"}`)).To(BeNumerically(">", refusals))
-			}).WithTimeout(defaultBackoff + 30*time.Second).WithPolling(time.Second).Should(Succeed())
-			Expect(time.Since(firstRefusal)).To(BeNumerically(">", defaultBackoff/2), "a retry must wait out the backoff")
+			}).WithTimeout(e2eBackoff + 30*time.Second).WithPolling(time.Second).Should(Succeed())
+			Expect(time.Since(firstRefusal)).To(BeNumerically(">", e2eBackoff/2), "a retry must wait out the backoff")
 		})
 
 		// A write the controller makes must not bring it back: reconciles and pod writes
@@ -177,7 +178,9 @@ func quietNodeSpecs() {
 			}
 			settled := versions()
 
-			time.Sleep(30 * time.Second)
+			// awaitQuiet's window is shorter than a backoff, so only this wait can see
+			// the requeue a pod left in backoff would schedule.
+			time.Sleep(e2eBackoff + quietSettleWindow)
 			Expect(versions()).To(Equal(settled), "nothing may write to a settled pod")
 			Expect(leaderMetric(metricReconciles)).To(Equal(reconciles), "nothing may reconcile a settled node")
 		})

@@ -100,7 +100,7 @@ var _ = Describe("Node reconcile triggers outside scheduling (§6.2)", func() {
 	)
 
 	Describe("backoff requeue", func() {
-		const backoffPlusDebounce = defaultBackoffPeriod + defaultDebouncePeriod
+		const backoffPlusDebounce = DefaultBackoffPeriod + defaultDebouncePeriod
 
 		// pinTime freezes the clock and centers the jitter, so a requeue reads exactly.
 		pinTime := func(r *NodeReconciler) {
