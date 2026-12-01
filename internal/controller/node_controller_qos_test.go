@@ -51,11 +51,10 @@ func sidecarOf(c corev1.Container) corev1.Container {
 // makeNodeWithMemory is makeNode with memory allocatable too: resize admission
 // refuses a pod requesting memory on a node advertising none.
 func makeNodeWithMemory(name string, cores int64) {
-	makeNode(name, cores)
-	var node corev1.Node
-	Expect(k8sClient.Get(ctx, types.NamespacedName{Name: name}, &node)).To(Succeed())
-	node.Status.Allocatable[corev1.ResourceMemory] = resource.MustParse("8Gi")
-	Expect(k8sClient.Status().Update(ctx, &node)).To(Succeed())
+	createNode(&corev1.Node{Name: name, Status: corev1.NodeStatus{Allocatable: corev1.ResourceList{
+		corev1.ResourceCPU:    *resource.NewQuantity(cores, resource.DecimalSI),
+		corev1.ResourceMemory: resource.MustParse("8Gi"),
+	}}})
 }
 
 // resizeToRequest drives the resize subresource to limit == request on every
