@@ -21,6 +21,16 @@ updates:
         patterns: ["*"]
     open-pull-requests-limit: 5
 
+  # promtool, pinned in a module of its own (see tools/promtool/tools.go).
+  - package-ecosystem: gomod
+    directory: "/tools/promtool"
+    schedule:
+      interval: weekly
+    groups:
+      promtool:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
+
   # GitHub Actions used by the workflows (pinned by SHA; keeps them current).
   - package-ecosystem: github-actions
     directory: "/"

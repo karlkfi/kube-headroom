@@ -21,3 +21,9 @@ Then create the singleton HeadroomConfig (name: cluster). A starting point:
 
 Or enable headroomConfig.create=true to have this chart render it.
 {{- end }}
+{{- if and .Values.prometheusRule.enable (not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PrometheusRule")) }}
+
+WARNING: prometheusRule.enable is true, but this cluster does not serve
+monitoring.coreos.com/v1 PrometheusRule, so no alert rules were installed.
+Install the Prometheus Operator CRDs, then upgrade this release.
+{{- end }}

@@ -77,7 +77,7 @@ test: manifests generate fmt vet setup-envtest ## Run tests.
 	KUBEBUILDER_ASSETS="$(shell "$(ENVTEST)" use $(ENVTEST_K8S_VERSION) --bin-dir "$(LOCALBIN)" -p path)" go test $$(go list ./... | grep -v /e2e) -coverprofile cover.out
 
 .PHONY: check
-check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template backlog-lint shellcheck release-check-test doc-links workflow-hygiene test ## Run the fast pre-review checks. CI also runs govulncheck, plan hygiene, e2e and the website build.
+check: lint verify-generate verify-vendor verify-helm-sync helm-lint helm-template prometheus-rules-test backlog-lint shellcheck release-check-test doc-links workflow-hygiene test ## Run the fast pre-review checks. CI also runs govulncheck, plan hygiene, e2e and the website build.
 
 .PHONY: vendor
 vendor: ## Refresh go.mod/go.sum and the checked-in vendor/ tree.
@@ -233,6 +233,10 @@ helm-template: helm ## Render both charts across the values toggle matrix and va
 	@HELM="$(HELM)" OPERATOR_CHART="$(OPERATOR_CHART)" OPERATOR_RELEASE="$(OPERATOR_RELEASE)" \
 		HELM_NAMESPACE="$(HELM_NAMESPACE)" bash scripts/helm-render-matrix.sh
 
+.PHONY: prometheus-rules-test
+prometheus-rules-test: helm promtool ## Unit-test the chart's PrometheusRule alerts with promtool and check the runbook's copy matches.
+	@HELM="$(HELM)" PROMTOOL="$(PROMTOOL)" OPERATOR_CHART="$(OPERATOR_CHART)" bash scripts/test-prometheus-rules.sh
+
 .PHONY: helm-package
 helm-package: helm ## Package both charts into dist/. Set CHART_VERSION=x.y.z to stamp the release version/appVersion.
 	mkdir -p dist
@@ -353,6 +357,7 @@ ENVTEST ?= $(LOCALBIN)/setup-envtest
 GOLANGCI_LINT = $(LOCALBIN)/golangci-lint
 GOVULNCHECK ?= $(LOCALBIN)/govulncheck
 HELM ?= $(LOCALBIN)/helm
+PROMTOOL ?= $(LOCALBIN)/promtool
 
 ## Tool Versions
 ## controller-gen, kustomize, golangci-lint and govulncheck are pinned in the
@@ -362,6 +367,10 @@ KUSTOMIZE_VERSION ?= $(call toolver,sigs.k8s.io/kustomize/kustomize/v5)
 CONTROLLER_TOOLS_VERSION ?= $(call toolver,sigs.k8s.io/controller-tools)
 GOVULNCHECK_VERSION ?= $(call toolver,golang.org/x/vuln)
 HELM_VERSION ?= $(call toolver,helm.sh/helm/v4)
+## promtool has a module of its own (tools/promtool/go.mod) so Prometheus's
+## dependency graph stays out of the versions the other tools share.
+PROMTOOL_DIR ?= $(TOOLS_DIR)/promtool
+PROMTOOL_VERSION ?= $(shell go -C $(PROMTOOL_DIR) list -m -f '{{.Version}}' github.com/prometheus/prometheus 2>/dev/null)
 
 #ENVTEST_VERSION is the controller-runtime version to use for setup-envtest, derived from go.mod
 ENVTEST_VERSION ?= $(shell v='$(call gomodver,sigs.k8s.io/controller-runtime)'; \
@@ -417,6 +426,11 @@ helm: $(HELM) ## Build helm from the tools submodule if necessary.
 $(HELM): $(LOCALBIN)
 	$(call go-build-tool,$(HELM),helm.sh/helm/v4/cmd/helm,$(HELM_VERSION))
 
+.PHONY: promtool
+promtool: $(PROMTOOL) ## Build promtool from tools/promtool if necessary.
+$(PROMTOOL): $(LOCALBIN)
+	$(call go-build-tool,$(PROMTOOL),github.com/prometheus/prometheus/cmd/promtool,$(PROMTOOL_VERSION),$(PROMTOOL_DIR))
+
 # go-install-tool will 'go install' any package with custom target and name of binary, if it doesn't exist
 # $1 - target path with name of binary
 # $2 - package url which can be installed
@@ -451,12 +465,13 @@ endef
 # $1 - target path with name of binary
 # $2 - package import path, built from within the tools module
 # $3 - resolved version, used to version-stamp the binary
+# $4 - module directory to build from (default: $(TOOLS_DIR))
 define go-build-tool
 @[ -f "$(1)-$(3)" ] && [ "$$(readlink -- "$(1)" 2>/dev/null)" = "$(1)-$(3)" ] || { \
 set -e; \
 echo "Building $(2)@$(3)" ;\
 rm -f "$(1)" ;\
-go -C "$(TOOLS_DIR)" build -o "$(1)-$(3)" "$(2)" ;\
+go -C "$(or $(4),$(TOOLS_DIR))" build -o "$(1)-$(3)" "$(2)" ;\
 } ;\
 ln -sf "$$(realpath "$(1)-$(3)")" "$(1)"
 endef

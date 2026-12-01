@@ -179,6 +179,34 @@
         }
       }
     },
+    "prometheusRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enable": {
+          "type": "boolean"
+        },
+        "labels": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "reconcileP99Seconds": {
+          "description": "Seconds. A string is accepted because helm --set keeps a decimal such as 2.5 as one.",
+          "oneOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            {
+              "type": "string",
+              "pattern": "^([0-9]*[1-9][0-9]*(\\.[0-9]+)?|[0-9]*\\.[0-9]*[1-9][0-9]*)$"
+            }
+          ]
+        }
+      }
+    },
     "networkPolicy": {
       "type": "object",
       "additionalProperties": false,
