@@ -37,6 +37,8 @@ jobs:
       - name: Clone the code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # The merge commit's parent, to see what a PR changed.
+          fetch-depth: 2
           persist-credentials: false
 
       - name: Setup Go
@@ -53,5 +55,29 @@ jobs:
       - name: Verify kind installation
         run: kind version
 
+      - name: Cache the manager's Go build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/manager-gocache
+          # go.mod carries the Go version.
+          key: manager-gocache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod') }}-${{ hashFiles('go.sum') }}
+          restore-keys: manager-gocache-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('go.mod') }}-
+
+      # Runs on pushes too: PRs can only restore a cache that main saved.
+      - name: Build the manager binary
+        env:
+          GOCACHE: ${{ runner.temp }}/manager-gocache
+        run: make prebuilt-manager
+
+      # A PR puts that binary in the image in place of the Dockerfile's builder
+      # stage. Pushes to main, and PRs touching what only that stage reads,
+      # build the whole Dockerfile.
       - name: Running Test e2e
-        run: make test-e2e E2E_PREREQS=
+        run: |
+          flags=
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] &&
+            git diff --quiet HEAD^1 HEAD -- Dockerfile .dockerignore go.mod; then
+            flags='--build-context builder=bin/prebuilt'
+          fi
+          echo "docker build flags: ${flags:-none}"
+          make test-e2e E2E_PREREQS= DOCKER_BUILD_FLAGS="$flags"
