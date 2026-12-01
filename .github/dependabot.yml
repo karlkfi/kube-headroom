@@ -29,3 +29,17 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+
+  # The website's npm packages (VitePress). website/package.json also holds an
+  # `overrides` entry pinning vite to ^6.4.4, because VitePress 1.6.4 requires
+  # vite ^5.4.14 and no vite 5 release is free of the known alerts. When a
+  # VitePress bump lands here, drop the override if VitePress then depends on a
+  # patched vite itself; left in place, it would hold vite back.
+  - package-ecosystem: npm
+    directory: "/website"
+    schedule:
+      interval: weekly
+    groups:
+      website:
+        patterns: ["*"]
+    open-pull-requests-limit: 5
