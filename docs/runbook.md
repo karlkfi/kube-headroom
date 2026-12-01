@@ -75,6 +75,13 @@ properties; the ResourceQuota one is the sharp edge.
   namespace; without it the script warns that it skipped the check. The default 128Mi limit held 20,000 VPAs
   and 3,000 small pending pods on kind, but peaked as high as 122MiB, so raise
   `resources.limits.memory` before a cluster reaches those counts.
+  That reading predates the pod cache transform. Measured since on kind, the
+  manager sits near 50 MB resident with no pods, and each cached pod adds about
+  14 KB of live heap if running and 7 KB if Pending. Resident memory grew by 2 to
+  2.7 times the live figure, because Go's default GC lets the heap reach about
+  twice live, so budget about 40 MiB per 1,000 running pods and 20 MiB per 1,000
+  Pending ones on top of that baseline ([design](design.md), *Controller
+  memory/CPU*).
 - **Containers without a CPU request are never capped.** Headroom manages a pod
   whose *total* request is positive, and caps only the containers that carry a
   request. A request-less sidecar in a managed pod runs unbounded. Decide whether
