@@ -71,6 +71,15 @@
   if (!chart || !addBtn || !delBtn) return;
 
   var CHART_TOP = 14; // px reserved above the ceiling line
+  var TAG_GAP = 8; // px between a bar and its label, as .bar .tag sets it
+  // Bar label layouts, roomiest first; style.css keys on the name.
+  var LABELS = [
+    ["full", function (name, req, limit) { return name + " " + req + "→" + limit; }],
+    ["named", function (name, req, limit) { return name + "<br>" + req + "→" + limit; }],
+    ["bare", function (name, req, limit) { return req + "→" + limit; }],
+    ["stacked", function (name, req, limit) { return req + "→<br>" + limit; }],
+    ["vertical", function (name, req, limit) { return req + "→" + limit; }],
+  ];
   var pods = []; // { name, request, el: { bar, head, req, tag } }
   var nameIdx = 0;
 
@@ -124,21 +133,44 @@
     render();
   }
 
+  // Every bar takes the same layout, so their baselines stay level. Returns the
+  // tallest label's height.
+  function labelBars(mult) {
+    function fits(p) {
+      var text = document.createRange();
+      text.selectNodeContents(p.el.tag);
+      return text.getBoundingClientRect().width <=
+        p.el.bar.getBoundingClientRect().width;
+    }
+    LABELS.some(function (layout) {
+      chart.setAttribute("data-labels", layout[0]);
+      pods.forEach(function (p) {
+        p.el.tag.style.height = "";
+        p.el.tag.innerHTML = layout[1](
+          p.name, fmt(p.request), "<b>" + fmt(p.request * mult) + "</b>");
+      });
+      return pods.every(fits);
+    });
+    var height = Math.max.apply(null, pods.map(function (p) {
+      return p.el.tag.getBoundingClientRect().height;
+    }));
+    pods.forEach(function (p) { p.el.tag.style.height = height + "px"; });
+    return height;
+  }
+
   function render() {
     var sum = requestSum();
     var slack = Math.max(0, ALLOCATABLE - sum);
     var mult = 1 + slack / sum;
 
-    var usable = chart.clientHeight - CHART_TOP - 24; // below ceiling, minus tag row
+    var tagRow = labelBars(mult) + TAG_GAP;
+    var usable = chart.clientHeight - CHART_TOP - tagRow; // below ceiling
     var perCore = usable / ALLOCATABLE;
 
-    var compact = pods.length > 4; // narrow bars: drop names, keep the numbers
     pods.forEach(function (p) {
       var limit = p.request * mult;
       p.el.req.style.height = Math.max(3, p.request * perCore) + "px";
       p.el.head.style.height = Math.max(0, (limit - p.request) * perCore) + "px";
-      p.el.tag.innerHTML = (compact ? "" : p.name + " ") +
-        fmt(p.request) + "→<b>" + fmt(limit) + "</b>";
     });
 
     roSlack.textContent = fmt(slack) + " CPU";
