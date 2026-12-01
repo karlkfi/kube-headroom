@@ -1,5 +1,4 @@
 //go:build e2e
-// +build e2e
 
 package e2e
 
@@ -112,7 +111,8 @@ func quietNodeSpecs() {
 		// An opted-out pod keeps its limit, so the sign is its neighbor's share basis.
 		It("stops counting a running pod that opts out", func() {
 			awaitQuiet()
-			Expect(podStatusAnnotation(Default, quietManagedNamespace, quietPod)).To(ContainSubstring(`"managedRequests":"200m"`))
+			Expect(podStatusAnnotation(Default, quietManagedNamespace, quietPod)).
+				To(ContainSubstring(`"managedRequests":"200m"`))
 
 			_, err := kubectl("label", "pod", enrolledPod, "-n", quietEnrolledNamespace, "kube-headroom.dev/mode=unmanaged")
 			Expect(err).NotTo(HaveOccurred())
@@ -166,12 +166,14 @@ func quietNodeSpecs() {
 		It("stays quiet once settled", func() {
 			awaitQuiet()
 			reconciles := leaderMetric(metricReconciles)
+			resourceVersion := func(ns, pod string) string {
+				out, err := kubectl("get", "pod", pod, "-n", ns, "-o", "jsonpath={.metadata.resourceVersion}")
+				Expect(err).NotTo(HaveOccurred())
+				return out
+			}
 			versions := func() string {
-				quiet, err := kubectl("get", "pod", quietPod, "-n", quietManagedNamespace, "-o", "jsonpath={.metadata.resourceVersion}")
-				Expect(err).NotTo(HaveOccurred())
-				enrolled, err := kubectl("get", "pod", enrolledPod, "-n", quietEnrolledNamespace, "-o", "jsonpath={.metadata.resourceVersion}")
-				Expect(err).NotTo(HaveOccurred())
-				return quiet + "/" + enrolled
+				return resourceVersion(quietManagedNamespace, quietPod) + "/" +
+					resourceVersion(quietEnrolledNamespace, enrolledPod)
 			}
 			settled := versions()
 
@@ -202,9 +204,7 @@ func startScraper() {
 func leaderMetric(series string) float64 {
 	leaderIP, err := kubectl("get", "pod", leaderPod(), "-n", namespace, "-o", "jsonpath={.status.podIP}")
 	Expect(err).NotTo(HaveOccurred())
-	out, err := kubectl("exec", scraperPod, "-n", namespace, "--", "sh", "-c",
-		fmt.Sprintf(`curl -sS -k -H "Authorization: Bearer $(cat /var/run/secrets/kubernetes.io/serviceaccount/token)" https://%s:8443/metrics`,
-			strings.TrimSpace(leaderIP)))
+	out, err := kubectl("exec", scraperPod, "-n", namespace, "--", "sh", "-c", metricsCurl(leaderIP))
 	Expect(err).NotTo(HaveOccurred())
 	for line := range strings.Lines(out) {
 		if value, ok := strings.CutPrefix(strings.TrimSpace(line), series+" "); ok {

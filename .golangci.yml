@@ -1,6 +1,10 @@
 version: "2"
 run:
   allow-parallel-runners: true
+  # Every file under test/e2e carries //go:build e2e; without the tag the
+  # linter never loads that package.
+  build-tags:
+    - e2e
 linters:
   default: none
   enable:
