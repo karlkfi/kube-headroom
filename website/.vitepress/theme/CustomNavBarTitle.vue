@@ -48,12 +48,15 @@ const { hasSidebar } = useSidebar();
 }
 
 /* Brand + "/ DOCS" is 268px wide and nowrap, so with the search and hamburger
-   buttons the bar is 396px: wider than any phone under 404px. */
-@media (max-width: 404px) {
+   buttons the bar is 396px: wider than any phone under 404px. Under WCAG text
+   spacing it needs the smaller type up to 434px. */
+@media (max-width: 434px) {
   .title {
     font-size: 14px;
   }
+}
 
+@media (max-width: 404px) {
   .docs-title {
     display: none;
   }
