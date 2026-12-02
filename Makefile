@@ -189,6 +189,14 @@ test-e2e: setup-test-e2e $(E2E_PREREQS) ## Run the e2e tests. Expected an isolat
 		go test -tags=e2e ./test/e2e/ -v -ginkgo.v -timeout 20m
 	$(MAKE) cleanup-test-e2e
 
+.PHONY: validate-candidate
+validate-candidate: helm ## Upgrade the published PREVIOUS release to the published VERSION on a fresh kind cluster.
+	@test -n "$(VERSION)" -a -n "$(PREVIOUS)" || { \
+		echo "usage: make validate-candidate VERSION=vX.Y.Z-rc.N PREVIOUS=vA.B.C"; exit 2; }
+	KIND=$(KIND) KUBECTL=$(KUBECTL) HELM="$(HELM)" KIND_NODE_IMAGE=$(KIND_NODE_IMAGE) \
+		KIND_CONFIG=$(KIND_CONFIG) CHART_REGISTRY=$(CHART_REGISTRY) OPERATOR_NAMESPACE=$(HELM_NAMESPACE) \
+		bash scripts/validate-candidate.sh $(VERSION) $(PREVIOUS)
+
 .PHONY: cleanup-test-e2e
 cleanup-test-e2e: ## Tear down the Kind cluster used for e2e tests
 	@$(KIND) delete cluster --name $(KIND_CLUSTER)

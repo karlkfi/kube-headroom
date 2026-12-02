@@ -46,6 +46,31 @@ workflow preserves this; don't "fix" it.
      git push origin vX.Y.Z-rc.1
    ```
 
+   Once the candidate's Release workflow has published, validate the upgrade
+   from the previous release:
+
+   ```sh
+   make validate-candidate VERSION=vX.Y.Z-rc.N PREVIOUS=vA.B.C
+   ```
+
+   It creates a dedicated kind cluster (`kube-headroom-validate-candidate`,
+   with its own kubeconfig) from `KIND_NODE_IMAGE`, installs cert-manager and
+   the published `PREVIOUS` charts, a `HeadroomConfig` with `dryRun: false`,
+   and three workload pods, then `helm upgrade`s both charts to the published
+   candidate with no local build. It checks that the manager rolls out on the
+   candidate's image, the `HeadroomConfig` keeps its UID and spec, recreated
+   pods get a CPU limit and a status annotation, and the leader log has no
+   `Reconciler error` lines; then that `helm rollback` of the operator and a
+   second upgrade both complete. Only the operator rolls back: once the
+   candidate's CRD changes the storage version, `status.storedVersions` lists
+   the new one, and the apiserver refuses a previous CRD that omits it. Readings go to
+   `tmp/validate-candidate-vX.Y.Z-rc.N.txt` (override with `OUT=`), each check
+   marked `PASS` or `FAIL`, for the release notes' Validation section to cite;
+   the target exits non-zero if any check fails, and deletes the cluster on
+   exit (`KEEP_CLUSTER=true` keeps it for debugging). The release notes still
+   record anything checked by hand beyond this, such as a second Kubernetes
+   version via `KIND_NODE_IMAGE`.
+
    A failed candidate means fixing forward and cutting `rc.2`. Any tag with a
    `-` is a pre-release: the workflow pushes only its own image tag, never
    `:latest`, and marks its GitHub Release as a pre-release, so it never
