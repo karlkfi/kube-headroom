@@ -62,8 +62,8 @@ workflow preserves this; don't "fix" it.
    pods get a CPU limit and a status annotation, and the leader log has no
    `Reconciler error` lines; then that `helm rollback` of the operator and a
    second upgrade both complete. Only the operator rolls back: once the
-   candidate's CRD stores objects under a new version, the previous CRD may
-   not list it, and the apiserver refuses it. Readings go to
+   candidate's CRD changes the storage version, `status.storedVersions` lists
+   the new one, and the apiserver refuses a previous CRD that omits it. Readings go to
    `tmp/validate-candidate-vX.Y.Z-rc.N.txt` (override with `OUT=`), each check
    marked `PASS` or `FAIL`, for the release notes' Validation section to cite;
    the target exits non-zero if any check fails, and deletes the cluster on

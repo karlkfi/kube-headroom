@@ -82,6 +82,12 @@ fi
 workdir=$(mktemp -d)
 export KUBECONFIG=$workdir/kubeconfig
 cleanup() {
+  local rc=$?
+  # errexit can stop the script inside a function, where an ERR trap does not
+  # run, so the EXIT trap is what records that the run did not finish.
+  if [[ $rc -ne 0 ]] && ! grep -q '^RESULT' "$OUT"; then
+    reading "RESULT  FAIL (exit $rc before every check ran; see the log above)"
+  fi
   if [[ $KEEP_CLUSTER == true ]]; then
     log "keeping cluster $KIND_CLUSTER; kubeconfig at $KUBECONFIG"
     return
@@ -90,7 +96,6 @@ cleanup() {
   rm -rf "$workdir"
 }
 trap cleanup EXIT
-trap 'reading "RESULT  FAIL (a command failed at line $LINENO)"' ERR
 
 reading "kube-headroom candidate validation: $previous -> $version"
 reading "date        $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -257,9 +262,9 @@ limits_set "$version"
 sleep 30
 leader_log_errors "$version"
 
-# Roll back the operator only. A CRD chart rollback is not a supported path:
-# once the candidate's CRD has stored objects under a new version, the older
-# CRD omits that version and the apiserver refuses it.
+# Roll back the operator only. Once the candidate's CRD changes the storage
+# version, status.storedVersions lists the new one, and the apiserver refuses an
+# older CRD that omits a listed version.
 log "rolling back the operator to $previous"
 if "$HELM" rollback kube-headroom --namespace "$OPERATOR_NAMESPACE" --wait --timeout 5m >&2; then
   check "helm rollback operator to $previous" true
