@@ -16,11 +16,13 @@ have the full list, the upgrade steps and what was tested.
   manifests to `apiVersion: kube-headroom.dev/v1beta1` before a later release
   stops serving v1alpha1.
 - **The manager uses far less memory.** Its pod cache drops fields Headroom never
-  reads. With 3,009 pods on kind, resident memory fell from 214 MB to 105 MB.
+  reads. Run as a local process against 3,009 pods on kind, it went from 214 MB
+  resident to 105 MB.
   The [runbook](../runbook.md) has the new sizing rule.
 - **`clientQPS` is now a real total.** v0.2.0 gave each API client its own budget,
-  so the default 50 QPS ran at about 190 requests a second. Bulk changes are
-  slower at the same setting: turning `dryRun` off over 480 pods takes about 27s.
+  so in a test harness a bulk change at the default 50 QPS averaged 188 requests
+  a second. Bulk changes are slower at the same setting: in that harness, turning
+  `dryRun` off over 480 pods took about 27s instead of about 8s.
 - **Optional alert rules.** Set `prometheusRule.enable: true` to install the
   runbook's four alerts as a `PrometheusRule`.
 - **VPA skips are visible.** `headroom_node_vpa_skipped_pods` counts pods left
