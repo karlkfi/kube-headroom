@@ -39,7 +39,11 @@ workflow preserves this; don't "fix" it.
    ```sh
    git fetch origin main
    git tag -a vX.Y.Z-rc.1 -m "kube-headroom vX.Y.Z-rc.1" origin/main
-   git push origin vX.Y.Z-rc.1
+   # The push runs only if the tag is at origin/main. If it does not, a tag of
+   # that name is left from an earlier attempt and `git tag -a` refused to move
+   # it: delete it with `git tag -d vX.Y.Z-rc.1`, then tag and check again.
+   test "$(git rev-parse 'vX.Y.Z-rc.1^{commit}')" = "$(git rev-parse origin/main)" &&
+     git push origin vX.Y.Z-rc.1
    ```
 
    A failed candidate means fixing forward and cutting `rc.2`. Any tag with a
@@ -86,7 +90,11 @@ workflow preserves this; don't "fix" it.
    ```sh
    git tag -a vX.Y.Z -m "kube-headroom vX.Y.Z" <commit>
    scripts/check-release-candidate.sh vX.Y.Z
-   git push origin vX.Y.Z
+   # The push runs only if the tag is at <commit>. If it does not, a tag of that
+   # name is left from an earlier attempt and `git tag -a` refused to move it:
+   # delete it with `git tag -d vX.Y.Z`, then tag and check again.
+   test "$(git rev-parse 'vX.Y.Z^{commit}')" = "$(git rev-parse '<commit>^{commit}')" &&
+     git push origin vX.Y.Z
    ```
 
    The workflow's first job runs the same script and fails before anything
