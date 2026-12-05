@@ -30,6 +30,8 @@ const descriptions = {
     "Migrating a Headroom install from kustomize to Helm: what changes, adopting in place with no downtime or uninstall/reinstall, and how to verify the result.",
   "news/index.md":
     "Release announcements and project news for Headroom, the Kubernetes controller that resizes CPU limits to share unrequested node capacity.",
+  "news/2026-12-headroom-v0.3.0.md":
+    "Headroom v0.3.0: HeadroomConfig moves to v1beta1, the manager needs far less memory per pod, and clientQPS becomes a real total. The one-way CRD upgrade step.",
   "news/2026-11-headroom-v0.2.0.md":
     "Headroom v0.2.0: limits now follow config and enrollment changes on quiet nodes, events reach the API server, and LimitRange caps hold. What to check when upgrading.",
   "news/2026-07-headroom-v0.1.0.md":
@@ -147,6 +149,7 @@ export default defineConfig({
       {
         text: "News",
         items: [
+          { text: "v0.3.0 — v1beta1 API and a leaner manager", link: "/news/2026-12-headroom-v0.3.0" },
           { text: "v0.2.0 — quiet-node and event fixes", link: "/news/2026-11-headroom-v0.2.0" },
           { text: "v0.1.0 — first public release", link: "/news/2026-07-headroom-v0.1.0" },
         ],
