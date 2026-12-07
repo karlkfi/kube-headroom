@@ -13,9 +13,9 @@ is derived from **requests** (booked capacity), not live usage, so it changes
 only on scheduling events and changes to Headroom's settings — deterministic,
 low-churn, and debuggable.
 
-> **Status: v0.2.0 released** — installable via the Helm charts (see the
-> [operator runbook](docs/runbook.md)); the released API is `v1alpha1` (`main` serves `v1beta1`, keeping
-> `v1alpha1` as deprecated) and defaults to
+> **Status: v0.3.0 released** — installable via the Helm charts (see the
+> [operator runbook](docs/runbook.md)); the API is `v1beta1` (`v1alpha1` is
+> still served but deprecated) and defaults to
 > **`dryRun: true`**. Roadmap and priorities live in
 > [the backlog](https://kube-headroom.dev/docs/queue/).
 
